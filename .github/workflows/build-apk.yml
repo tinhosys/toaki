@@ -23,27 +23,6 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Prepare App Icons from logo-toaki.png
-        run: |
-          python3 - <<'PY'
-          from PIL import Image
-          import os
-          src = Image.open('assets/logo-toaki.png').convert('RGBA')
-          sizes = {
-              'mipmap-mdpi': 48,
-              'mipmap-hdpi': 72,
-              'mipmap-xhdpi': 96,
-              'mipmap-xxhdpi': 144,
-              'mipmap-xxxhdpi': 192,
-          }
-          for folder, sz in sizes.items():
-              out_dir = os.path.join('android-app/app/src/main/res', folder)
-              os.makedirs(out_dir, exist_ok=True)
-              resized = src.resize((sz, sz), Image.LANCZOS)
-              resized.save(os.path.join(out_dir, 'ic_launcher.png'))
-              resized.save(os.path.join(out_dir, 'ic_launcher_round.png'))
-          PY
-
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
