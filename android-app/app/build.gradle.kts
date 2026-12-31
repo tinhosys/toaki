@@ -11,8 +11,8 @@ android {
         applicationId = "br.net.toaki.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 15
-        versionName = "1.015"
+        versionCode = 16
+        versionName = "1.016"
     }
 
     buildTypes {
@@ -35,4 +35,5 @@ dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.webkit:webkit:1.11.0")
+    implementation("androidx.biometric:biometric:1.1.0")
 }

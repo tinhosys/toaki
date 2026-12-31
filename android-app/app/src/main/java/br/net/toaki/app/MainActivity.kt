@@ -25,6 +25,8 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
@@ -91,6 +93,7 @@ class MainActivity : AppCompatActivity() {
             settings.setGeolocationEnabled(true)
 
             addJavascriptInterface(AndroidNfcBridge(), "ToAkiAndroidNFC")
+            addJavascriptInterface(AndroidBiometricBridge(), "ToAkiAndroidBiometric")
 
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(
@@ -304,6 +307,63 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun resetTag() {
             nfcMode = "RESET"
+        }
+    }
+
+    inner class AndroidBiometricBridge {
+        @JavascriptInterface
+        fun isAvailable(): Boolean {
+            val bm = BiometricManager.from(this@MainActivity)
+            val res = bm.canAuthenticate(
+                BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                    BiometricManager.Authenticators.BIOMETRIC_WEAK
+            )
+            return res == BiometricManager.BIOMETRIC_SUCCESS
+        }
+
+        @JavascriptInterface
+        fun authenticate(title: String?, subtitle: String?) {
+            runOnUiThread {
+                val executor = ContextCompat.getMainExecutor(this@MainActivity)
+                val prompt = BiometricPrompt(
+                    this@MainActivity,
+                    executor,
+                    object : BiometricPrompt.AuthenticationCallback() {
+                        override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                            super.onAuthenticationSucceeded(result)
+                            webView.evaluateJavascript(
+                                "window.__onAndroidBiometricResult && window.__onAndroidBiometricResult(true, '');",
+                                null
+                            )
+                        }
+
+                        override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                            super.onAuthenticationError(errorCode, errString)
+                            val safe = JSONObject.quote(errString.toString())
+                            webView.evaluateJavascript(
+                                "window.__onAndroidBiometricResult && window.__onAndroidBiometricResult(false, $safe);",
+                                null
+                            )
+                        }
+
+                        override fun onAuthenticationFailed() {
+                            super.onAuthenticationFailed()
+                        }
+                    }
+                )
+
+                val info = BiometricPrompt.PromptInfo.Builder()
+                    .setTitle(title ?: "Acesso TôAki NFC")
+                    .setSubtitle(subtitle ?: "Use sua digital ou reconhecimento facial")
+                    .setNegativeButtonText("Usar senha")
+                    .setAllowedAuthenticators(
+                        BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                            BiometricManager.Authenticators.BIOMETRIC_WEAK
+                    )
+                    .build()
+
+                prompt.authenticate(info)
+            }
         }
     }
 }

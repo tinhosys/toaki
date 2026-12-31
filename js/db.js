@@ -5,8 +5,8 @@
  * - Modo Supabase (Produção): Supabase Auth + Tabela `tags` com RLS + RPC `get_public_tag`
  * - Modo Demo Local (Fallback): localStorage com 3 tags de exemplo prontas para testar
  */
-import { CONFIG, isSupabaseConfigured } from './config.js?v=1.014';
-import { isValidSlug, normalizeSlug, sanitizeUrl, sha256Hex } from './security.js?v=1.014';
+import { CONFIG, isSupabaseConfigured } from './config.js?v=1.016';
+import { isValidSlug, normalizeSlug, sanitizeUrl, sha256Hex } from './security.js?v=1.016';
 
 const DEMO_STORAGE_KEY = 'toaki_tags_v1';
 const DEMO_SESSION_KEY = 'toaki_demo_session_v1';
@@ -434,6 +434,9 @@ export const auth = {
 
   async isBiometricSupported() {
     try {
+      if (window.ToAkiAndroidBiometric && typeof window.ToAkiAndroidBiometric.isAvailable === 'function') {
+        return Boolean(window.ToAkiAndroidBiometric.isAvailable());
+      }
       if (!window.PublicKeyCredential || !navigator.credentials) return false;
       return await window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
     } catch {
@@ -445,11 +448,36 @@ export const auth = {
     return Boolean(localStorage.getItem(BIO_CRED_KEY));
   },
 
+  _promptAndroidBiometric(title, subtitle) {
+    return new Promise((resolve, reject) => {
+      window.__onAndroidBiometricResult = (ok, errMsg) => {
+        window.__onAndroidBiometricResult = null;
+        if (ok) resolve(true);
+        else reject(new Error(errMsg || 'Verificação biométrica cancelada.'));
+      };
+      try {
+        window.ToAkiAndroidBiometric.authenticate(title, subtitle);
+      } catch (err) {
+        window.__onAndroidBiometricResult = null;
+        reject(err);
+      }
+    });
+  },
+
   async enableBiometric() {
     const supported = await this.isBiometricSupported();
     if (!supported) {
-      throw new Error('Este dispositivo/navegador não suporta biometria (Digital / Face ID).');
+      throw new Error('Este dispositivo não suporta biometria (Digital / Face ID).');
     }
+
+    // 1. Biometria nativa do APK Android
+    if (window.ToAkiAndroidBiometric && typeof window.ToAkiAndroidBiometric.authenticate === 'function') {
+      await this._promptAndroidBiometric('Ativar Biometria', 'Confirme sua digital ou rosto para ativar o acesso rápido');
+      localStorage.setItem(BIO_CRED_KEY, 'ANDROID_NATIVE_BIO');
+      return true;
+    }
+
+    // 2. Fallback WebAuthn no navegador
     const challenge = crypto.getRandomValues(new Uint8Array(32));
     const userId = crypto.getRandomValues(new Uint8Array(16));
     const cred = await navigator.credentials.create({
@@ -486,10 +514,22 @@ export const auth = {
     if (!credId) {
       throw new Error('Biometria ainda não ativada neste aparelho.');
     }
-    const hasSession = await this.hasPersistedSession();
-    if (!hasSession) {
-      throw new Error('Entre com a senha uma vez neste aparelho para reativar a sessão.');
+
+    const state = loadPinState();
+    if (state.locked) {
+      throw new Error('🔒 Acesso bloqueado (20/20 acessos com senha padrão). Use a senha do administrador.');
     }
+
+    // 1. Biometria nativa do APK Android
+    if (window.ToAkiAndroidBiometric && typeof window.ToAkiAndroidBiometric.authenticate === 'function') {
+      await this._promptAndroidBiometric('Entrar no TôAki NFC', 'Use sua digital ou reconhecimento facial');
+      const session = { user: { email: CONFIG.ADMIN_EMAIL }, role: 'biometric' };
+      sessionStorage.setItem(DEMO_SESSION_KEY, JSON.stringify(session));
+      sessionStorage.setItem(UNLOCKED_SESSION_KEY, '1');
+      return session;
+    }
+
+    // 2. Fallback WebAuthn no navegador
     const challenge = crypto.getRandomValues(new Uint8Array(32));
     const assertion = await navigator.credentials.get({
       publicKey: {
@@ -504,15 +544,10 @@ export const auth = {
     });
     if (!assertion) throw new Error('Verificação biométrica cancelada.');
 
+    const session = { user: { email: CONFIG.ADMIN_EMAIL }, role: 'biometric' };
+    sessionStorage.setItem(DEMO_SESSION_KEY, JSON.stringify(session));
     sessionStorage.setItem(UNLOCKED_SESSION_KEY, '1');
-    if (!isSupabaseConfigured()) {
-      const session = { user: { email: CONFIG.ADMIN_EMAIL }, mode: 'demo' };
-      sessionStorage.setItem(DEMO_SESSION_KEY, JSON.stringify(session));
-      return session;
-    }
-    const sb = getSupabase();
-    const { data } = await sb.auth.getSession();
-    return data.session;
+    return session;
   },
 
   async signOut() {

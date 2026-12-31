@@ -1,5 +1,5 @@
-import { CONFIG } from './config.js?v=1.014';
-import { auth, db } from './db.js?v=1.014';
+import { CONFIG } from './config.js?v=1.016';
+import { auth, db } from './db.js?v=1.016';
 import {
   CATEGORIES,
   EMERGENCY_RELATIONS,
@@ -13,8 +13,8 @@ import {
   getFlagImageUrl,
   maskPhoneInputValue,
   normalizeSlug,
-} from './security.js?v=1.014';
-import { downloadStaticTagHtml } from './static-export.js?v=1.014';
+} from './security.js?v=1.016';
+import { downloadStaticTagHtml } from './static-export.js?v=1.016';
 
 // Estado em memória
 let allTags = [];
@@ -60,11 +60,10 @@ async function initAuth() {
   });
   initCountryAndLists();
 
-  // Mostra botão de biometria se suportado, ativado e com sessão persistida
+  // Mostra botão de biometria se suportado e ativado (chave ON)
   const bioSupported = await auth.isBiometricSupported();
   const bioEnabled = auth.isBiometricEnabled();
-  const hasPersisted = await auth.hasPersistedSession();
-  if (bioSupported && bioEnabled && hasPersisted) {
+  if (bioSupported && bioEnabled) {
     $('#bio-login-wrap').classList.remove('hidden');
   }
 
@@ -74,6 +73,10 @@ async function initAuth() {
   } else {
     $('#auth-screen').classList.remove('hidden');
     $('#admin-app').classList.add('hidden');
+    // No APK Android com biometria ON, abre o leitor biométrico automaticamente
+    if (bioSupported && bioEnabled && window.ToAkiAndroidBiometric) {
+      auth.signInWithBiometric().then(() => showAdmin()).catch(() => {});
+    }
   }
 }
 
@@ -162,25 +165,25 @@ async function refreshBioModalState() {
   }
   const supported = await auth.isBiometricSupported();
   const enabled = auth.isBiometricEnabled();
-  const btn = $('#btn-toggle-bio');
+  const sw = $('#bio-switch-input');
+  const stateLabel = $('#bio-switch-state');
   const text = $('#bio-status-text');
 
   if (!supported) {
-    btn.disabled = true;
-    btn.textContent = 'Indisponível';
-    text.textContent = 'Disponível em celulares/aparelhos com Digital ou Face ID (HTTPS).';
+    sw.checked = false;
+    sw.disabled = true;
+    stateLabel.textContent = 'OFF';
+    stateLabel.classList.remove('on');
+    text.textContent = 'Disponível no app Android ou aparelho com Digital / Face ID.';
     return;
   }
-  btn.disabled = false;
-  if (enabled) {
-    btn.textContent = 'Desativar';
-    btn.className = 'btn btn-danger-soft btn-sm';
-    text.textContent = '✅ Biometria ativa neste aparelho.';
-  } else {
-    btn.textContent = 'Ativar';
-    btn.className = 'btn btn-primary btn-sm';
-    text.textContent = 'Toque para cadastrar sua digital ou Face ID neste aparelho.';
-  }
+  sw.disabled = false;
+  sw.checked = enabled;
+  stateLabel.textContent = enabled ? 'ON' : 'OFF';
+  stateLabel.classList.toggle('on', enabled);
+  text.textContent = enabled
+    ? '✅ Biometria ativada (ON) neste aparelho.'
+    : 'Desligada (OFF). Ligue a chave para entrar por digital ou rosto.';
 }
 
 $('#btn-open-security').addEventListener('click', async () => {
@@ -218,18 +221,20 @@ $('#change-password-form').addEventListener('submit', async (e) => {
   }
 });
 
-$('#btn-toggle-bio').addEventListener('click', async () => {
+$('#bio-switch-input').addEventListener('change', async (e) => {
+  const wantOn = e.target.checked;
   try {
-    if (auth.isBiometricEnabled()) {
+    if (!wantOn) {
       auth.disableBiometric();
-      showToast('Biometria desativada neste aparelho.');
+      showToast('Biometria desligada (OFF).');
     } else {
       await auth.enableBiometric();
-      showToast('Biometria ativada com sucesso!');
+      showToast('✅ Biometria ativada (ON) com sucesso!');
     }
-    await refreshBioModalState();
   } catch (err) {
-    showToast(err.message || 'Não foi possível configurar biometria.');
+    showToast(err.message || 'Não foi possível alterar a biometria.');
+  } finally {
+    await refreshBioModalState();
   }
 });
 
