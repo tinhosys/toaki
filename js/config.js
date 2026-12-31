@@ -11,7 +11,7 @@
  */
 export const CONFIG = {
   // Domínio base gravado nas tags NFC (sem barra no final)
-  BASE_URL: 'https://toaki.net.br',
+  BASE_URL: 'https://tinhosys.github.io/toaki',
 
   // Credenciais públicas do Supabase (NUNCA coloque a service_role key aqui!)
   SUPABASE_URL: '',
