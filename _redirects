@@ -1,0 +1,4 @@
+# Redirecionamento para Netlify / Cloudflare Pages
+# Permite acessar toaki.net.br/nomeabc diretamente sem senha
+/editar       /editar.html            200
+/:slug        /tag.html?slug=:slug    200

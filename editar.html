@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Editar Tag — TôAki</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <a href="index.html" class="brand-logo">
+          <span class="brand-icon">📡</span>
+          <span>TôAki</span>
+        </a>
+        <span class="tag-slug-pill" id="header-slug">/carregando...</span>
+      </div>
+      <div class="topbar-actions">
+        <a href="index.html" class="btn btn-secondary btn-sm">← Voltar ao Painel</a>
+        <a href="#" id="btn-view-public" target="_blank" class="btn btn-primary btn-sm">👁️ Abrir Página NFC</a>
+        <button type="button" id="btn-export-static" class="btn btn-secondary btn-sm">⬇️ Baixar HTML Estático</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="edit-loading" class="panel" style="text-align:center;padding:40px;">
+      Carregando dados da tag...
+    </div>
+
+    <div id="edit-not-found" class="panel hidden" style="text-align:center;padding:40px;">
+      <h2>Tag não encontrada</h2>
+      <p style="color:var(--text-muted);">Verifique o link ou selecione uma tag no painel principal.</p>
+      <a href="index.html" class="btn btn-primary">Ir para o Painel</a>
+    </div>
+
+    <div id="edit-workspace" class="edit-layout hidden">
+      <!-- FORMULÁRIO 2: Edição Completa da Tag -->
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <h1 class="panel-title">✏️ Editar Cadastro da Tag</h1>
+            <p class="panel-desc">A extensão (chave primária) gravada no NFC permanece intacta; todas as informações abaixo são atualizadas na hora.</p>
+          </div>
+        </div>
+
+        <form id="edit-tag-form" class="form-grid" novalidate>
+          <div class="field col-6">
+            <label for="e-slug">Extensão / Chave Primária (Imutável)</label>
+            <div class="slug-input-group">
+              <span class="slug-prefix" id="e-base-prefix">toaki.net.br/</span>
+              <input type="text" id="e-slug" readonly style="background:#f8fafc;color:var(--text-muted);font-weight:700;" />
+            </div>
+          </div>
+
+          <div class="field col-6">
+            <label for="e-categoria">Tipo de Uso (Chaveiro 3D)</label>
+            <select id="e-categoria">
+              <option value="chaveiro">🔑 Chaveiro / Objeto</option>
+              <option value="pet">🐾 Pet / Coleira</option>
+              <option value="crianca">🎒 Mochila / Criança</option>
+              <option value="pessoa">🪪 Cartão Pessoal</option>
+              <option value="objeto">🧳 Mala / Equipamento</option>
+            </select>
+          </div>
+
+          <div class="field col-12">
+            <label>Foto do Perfil</label>
+            <div class="photo-uploader">
+              <div class="photo-preview" id="e-photo-preview">📷</div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                <input type="file" id="e-foto-file" accept="image/*" class="hidden" />
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-e-photo">Alterar Foto</button>
+                <button type="button" class="btn btn-danger-soft btn-sm" id="btn-e-remove-photo">Remover Foto</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="field col-6">
+            <label for="e-nome">Nome Completo *</label>
+            <input type="text" id="e-nome" required />
+          </div>
+          <div class="field col-6">
+            <label for="e-nome-popular">Nome Popular / Apelido *</label>
+            <input type="text" id="e-nome-popular" required />
+          </div>
+
+          <div class="section-divider">📱 Contato e Dados Pessoais</div>
+
+          <div class="field col-6">
+            <label for="e-telefone">Telefone / WhatsApp *</label>
+            <input type="tel" id="e-telefone" required />
+          </div>
+          <div class="field col-6">
+            <label for="e-email">E-mail</label>
+            <input type="email" id="e-email" />
+          </div>
+
+          <div class="field col-4">
+            <label for="e-cidade">Cidade</label>
+            <input type="text" id="e-cidade" />
+          </div>
+          <div class="field col-4">
+            <label for="e-uf">UF</label>
+            <input type="text" id="e-uf" maxlength="2" style="text-transform:uppercase;" />
+          </div>
+          <div class="field col-4">
+            <label for="e-nascimento">Data de Nascimento</label>
+            <input type="date" id="e-nascimento" />
+          </div>
+
+          <div class="field col-6">
+            <label for="e-profissao">Profissão / Descrição</label>
+            <input type="text" id="e-profissao" />
+          </div>
+          <div class="field col-6">
+            <label for="e-sangue">Tipagem Sanguínea</label>
+            <select id="e-sangue">
+              <option value="">Não informado</option>
+              <option value="A+">A+</option>
+              <option value="A-">A-</option>
+              <option value="B+">B+</option>
+              <option value="B-">B-</option>
+              <option value="AB+">AB+</option>
+              <option value="AB-">AB-</option>
+              <option value="O+">O+</option>
+              <option value="O-">O-</option>
+            </select>
+          </div>
+
+          <div class="field col-12">
+            <label for="e-endereco">Endereço Completo</label>
+            <input type="text" id="e-endereco" />
+          </div>
+
+          <div class="section-divider">🚨 Emergência e Cuidados Especiais</div>
+
+          <div class="field col-6">
+            <label for="e-emg-nome">Nome do Contato de Emergência</label>
+            <input type="text" id="e-emg-nome" />
+          </div>
+          <div class="field col-6">
+            <label for="e-emg-tel">Telefone de Emergência</label>
+            <input type="tel" id="e-emg-tel" />
+          </div>
+          <div class="field col-12">
+            <label for="e-cuidados">Cuidados Especiais / Observações</label>
+            <textarea id="e-cuidados"></textarea>
+          </div>
+
+          <div class="section-divider">🌐 Redes Sociais (Grid)</div>
+          <div class="col-12">
+            <div id="e-social-list" class="social-builder-list"></div>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-e-add-social" style="margin-top:10px;">
+              ➕ Adicionar Rede Social
+            </button>
+          </div>
+
+          <div class="section-divider">🛡️ Segurança, Privacidade e Modo Perdido</div>
+
+          <div class="col-6">
+            <label class="toggle-row">
+              <div>
+                <strong>Tag Ativa</strong>
+                <span>Desative para suspender temporariamente o acesso público.</span>
+              </div>
+              <input type="checkbox" id="e-ativo" />
+            </label>
+          </div>
+          <div class="col-6">
+            <label class="toggle-row" style="border-color:#fecaca;background:#fef2f2;">
+              <div>
+                <strong style="color:#b91c1c;">🚨 Ativar Modo Perdido</strong>
+                <span>Exibe um alerta vermelho urgente no topo da página NFC!</span>
+              </div>
+              <input type="checkbox" id="e-modo-perdido" />
+            </label>
+          </div>
+
+          <div class="field col-12" id="e-lost-msg-group">
+            <label for="e-mensagem-perdido">Mensagem de Alerta (Modo Perdido)</label>
+            <input type="text" id="e-mensagem-perdido" placeholder="Ex: Chave perdida no centro! Por favor ligue ou mande sua localização." />
+          </div>
+
+          <div class="col-6">
+            <label class="toggle-row">
+              <div>
+                <strong>Exibir Endereço</strong>
+                <span>Mostra o endereço e link do Google Maps na página pública.</span>
+              </div>
+              <input type="checkbox" id="e-mostrar-endereco" />
+            </label>
+          </div>
+          <div class="col-6">
+            <label class="toggle-row">
+              <div>
+                <strong>Exibir E-mail</strong>
+                <span>Mostra o e-mail na página pública.</span>
+              </div>
+              <input type="checkbox" id="e-mostrar-email" />
+            </label>
+          </div>
+
+          <div class="col-12" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px;padding-top:14px;border-top:1px solid var(--border);">
+            <button type="button" class="btn btn-danger-soft" id="btn-e-delete">🗑️ Excluir Tag</button>
+            <button type="submit" class="btn btn-primary btn-lg" id="btn-e-save">💾 Salvar Alterações</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- PRÉVIA AO VIVO DO CARTÃO NFC -->
+      <aside class="sticky-preview">
+        <div style="font-size:0.8rem;font-weight:800;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted);margin-bottom:10px;text-align:center;">
+          📱 Prévia em Tempo Real (NFC)
+        </div>
+        <div id="live-preview-root"></div>
+      </aside>
+    </div>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <script type="module" src="js/editar.js"></script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Redirecionando... • TôAki NFC</title>
+  <script>
+    // Suporte a URLs limpas (toaki.net.br/nomeabc) no GitHub Pages
+    (function () {
+      var path = window.location.pathname.replace(/^\/+|\/+$/g, '');
+      if (path && !path.includes('/') && !path.endsWith('.html')) {
+        window.location.replace('/tag.html?slug=' + encodeURIComponent(path));
+      } else {
+        window.location.replace('/tag.html');
+      }
+    })();
+  </script>
+</head>
+<body>
+  Redirecionando para a tag NFC...
+</body>
+</html>
