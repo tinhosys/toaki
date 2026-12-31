@@ -11,14 +11,14 @@
  */
 export const CONFIG = {
   // Controle de versão exibido no sistema (1.001, 1.002, ...)
-  APP_VERSION: '1.002',
+  APP_VERSION: '1.003',
 
   // Domínio base gravado nas tags NFC (sem barra no final)
   BASE_URL: 'https://toaki.net.br',
 
   // Credenciais públicas do Supabase (NUNCA coloque a service_role key aqui!)
-  SUPABASE_URL: '',
-  SUPABASE_ANON_KEY: '',
+  SUPABASE_URL: 'https://msuehupslvgpmmsnkpte.supabase.co',
+  SUPABASE_ANON_KEY: 'sb_publishable_GRNmY_x4r9QEPy6EDubwFA_lMzFlFXV',
 
   // Bucket do Supabase Storage para fotos
   STORAGE_BUCKET: 'tags-fotos',
