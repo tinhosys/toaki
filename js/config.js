@@ -10,6 +10,9 @@
  * (usando localStorage) para você testar todas as telas imediatamente.
  */
 export const CONFIG = {
+  // Controle de versão exibido no sistema (1.001, 1.002, ...)
+  APP_VERSION: '1.001',
+
   // Domínio base gravado nas tags NFC (sem barra no final)
   BASE_URL: 'https://tinhosys.github.io/toaki',
 

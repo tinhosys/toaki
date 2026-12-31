@@ -79,23 +79,42 @@ export function onlyDigits(str) {
 }
 
 /**
- * Formata telefone brasileiro para exibição: (11) 99999-9999
+ * Formata telefone brasileiro para exibição: (00) 0 0000-0000
  */
 export function formatPhoneBR(phone) {
-  const d = onlyDigits(phone);
-  if (d.length === 13 && d.startsWith('55')) {
-    return `(${d.slice(2, 4)}) ${d.slice(4, 9)}-${d.slice(9)}`;
-  }
-  if (d.length === 12 && d.startsWith('55')) {
-    return `(${d.slice(2, 4)}) ${d.slice(4, 8)}-${d.slice(8)}`;
+  let d = onlyDigits(phone);
+  if ((d.length === 13 || d.length === 12) && d.startsWith('55')) {
+    d = d.slice(2);
   }
   if (d.length === 11) {
-    return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+    return `(${d.slice(0, 2)}) ${d.slice(2, 3)} ${d.slice(3, 7)}-${d.slice(7)}`;
   }
   if (d.length === 10) {
     return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
   }
   return phone || '';
+}
+
+/**
+ * Máscara em tempo real para inputs de telefone: (00) 0 0000-0000
+ */
+export function maskPhoneInputValue(raw) {
+  const d = onlyDigits(raw).slice(0, 11);
+  if (!d) return '';
+  if (d.length <= 2) return `(${d}`;
+  if (d.length <= 3) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
+  if (d.length <= 7) return `(${d.slice(0, 2)}) ${d.slice(2, 3)} ${d.slice(3)}`;
+  return `(${d.slice(0, 2)}) ${d.slice(2, 3)} ${d.slice(3, 7)}-${d.slice(7)}`;
+}
+
+export function attachPhoneMask(inputEl) {
+  if (!inputEl) return;
+  const apply = () => {
+    inputEl.value = maskPhoneInputValue(inputEl.value);
+  };
+  inputEl.addEventListener('input', apply);
+  inputEl.addEventListener('blur', apply);
+  if (inputEl.value) apply();
 }
 
 /**

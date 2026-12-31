@@ -3,9 +3,11 @@ import { auth, db } from './db.js';
 import {
   CATEGORIES,
   SOCIAL_PLATFORMS,
+  attachPhoneMask,
   compressImageFile,
   escapeHtml,
   formatPhoneBR,
+  maskPhoneInputValue,
   normalizeSlug,
 } from './security.js';
 import { downloadStaticTagHtml } from './static-export.js';
@@ -31,6 +33,11 @@ async function init() {
   }
 
   $('#e-base-prefix').textContent = CONFIG.BASE_URL.replace(/^https?:\/\//, '') + '/';
+  document.querySelectorAll('[data-app-version]').forEach((el) => {
+    el.textContent = `Versão ${CONFIG.APP_VERSION}`;
+  });
+  attachPhoneMask($('#e-telefone'));
+  attachPhoneMask($('#e-emg-tel'));
 
   const params = new URLSearchParams(window.location.search);
   const slug = normalizeSlug(params.get('slug'));
@@ -66,7 +73,7 @@ function populateForm(tag) {
   $('#e-categoria').value = tag.categoria || 'chaveiro';
   $('#e-nome').value = tag.nome || '';
   $('#e-nome-popular').value = tag.nome_popular || '';
-  $('#e-telefone').value = tag.telefone || '';
+  $('#e-telefone').value = maskPhoneInputValue(tag.telefone || '');
   $('#e-email').value = tag.email || '';
   $('#e-cidade').value = tag.cidade || '';
   $('#e-uf').value = tag.uf || '';
@@ -75,7 +82,7 @@ function populateForm(tag) {
   $('#e-sangue').value = tag.tipagem_sanguinea || '';
   $('#e-endereco').value = tag.endereco_completo || '';
   $('#e-emg-nome').value = tag.contato_emergencia_nome || '';
-  $('#e-emg-tel').value = tag.contato_emergencia_telefone || '';
+  $('#e-emg-tel').value = maskPhoneInputValue(tag.contato_emergencia_telefone || '');
   $('#e-cuidados').value = tag.cuidados_especiais || '';
 
   $('#e-ativo').checked = tag.ativo !== false;

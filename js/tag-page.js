@@ -1,3 +1,4 @@
+import { CONFIG } from './config.js';
 import { db } from './db.js';
 import {
   CATEGORIES,
@@ -39,6 +40,9 @@ function resolveSlugFromUrl() {
 }
 
 async function init() {
+  document.querySelectorAll('[data-app-version]').forEach((el) => {
+    el.textContent = `v${CONFIG.APP_VERSION}`;
+  });
   const slug = resolveSlugFromUrl();
   if (!slug) {
     $('#nfc-loading').classList.add('hidden');

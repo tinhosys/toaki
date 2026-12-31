@@ -3,6 +3,7 @@ import { auth, db } from './db.js';
 import {
   CATEGORIES,
   SOCIAL_PLATFORMS,
+  attachPhoneMask,
   compressImageFile,
   escapeHtml,
   formatPhoneBR,
@@ -55,6 +56,11 @@ async function initAuth() {
   }
 
   $('#c-base-prefix').textContent = CONFIG.BASE_URL.replace(/^https?:\/\//, '') + '/';
+  document.querySelectorAll('[data-app-version]').forEach((el) => {
+    el.textContent = `Versão ${CONFIG.APP_VERSION}`;
+  });
+  attachPhoneMask($('#c-telefone'));
+  attachPhoneMask($('#c-emg-tel'));
 
   const session = await auth.getSession();
   if (session) {
@@ -181,6 +187,7 @@ function renderTags() {
         <button type="button" class="btn btn-secondary btn-sm" data-action="nfc" data-slug="${escapeHtml(tag.slug)}">📡 NFC / QR</button>
         <button type="button" class="btn btn-secondary btn-sm" data-action="export" data-slug="${escapeHtml(tag.slug)}">⬇️ HTML Estático</button>
         <button type="button" class="btn btn-danger-soft btn-sm" data-action="delete" data-slug="${escapeHtml(tag.slug)}">🗑️</button>
+        <button type="button" class="btn btn-copy-link btn-sm" data-action="copy-link" data-slug="${escapeHtml(tag.slug)}">📋 Copiar link para tag</button>
       </div>
     `;
 
@@ -200,6 +207,19 @@ $('#tags-list').addEventListener('click', async (e) => {
 
   if (action === 'nfc') {
     openNfcModal(tag);
+  } else if (action === 'copy-link') {
+    const link = getPublicProductionUrl(tag.slug);
+    try {
+      await navigator.clipboard.writeText(link);
+    } catch {
+      const tmp = document.createElement('input');
+      tmp.value = link;
+      document.body.appendChild(tmp);
+      tmp.select();
+      document.execCommand('copy');
+      tmp.remove();
+    }
+    showToast(`Link copiado: ${link}`);
   } else if (action === 'export') {
     downloadStaticTagHtml(tag);
     showToast(`Arquivo ${tag.slug}.html baixado!`);
