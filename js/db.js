@@ -204,7 +204,13 @@ export const auth = {
       return data.session;
     }
     const demo = sessionStorage.getItem(DEMO_SESSION_KEY);
-    return demo ? JSON.parse(demo) : null;
+    if (demo) return JSON.parse(demo);
+    if (CONFIG.DEMO_AUTO_LOGIN && sessionStorage.getItem('toaki_demo_logged_out') !== '1') {
+      const autoSession = { user: { email: 'admin@toaki.net.br' }, mode: 'demo' };
+      sessionStorage.setItem(DEMO_SESSION_KEY, JSON.stringify(autoSession));
+      return autoSession;
+    }
+    return null;
   },
 
   async signIn({ email, password }) {
@@ -223,6 +229,7 @@ export const auth = {
       throw new Error('Senha incorreta. (Dica no modo demo: ' + CONFIG.DEMO_PASSWORD_HINT + ')');
     }
     const session = { user: { email: email || 'admin@toaki.net.br' }, mode: 'demo' };
+    sessionStorage.removeItem('toaki_demo_logged_out');
     sessionStorage.setItem(DEMO_SESSION_KEY, JSON.stringify(session));
     return session;
   },
@@ -233,6 +240,7 @@ export const auth = {
       await sb.auth.signOut();
     }
     sessionStorage.removeItem(DEMO_SESSION_KEY);
+    sessionStorage.setItem('toaki_demo_logged_out', '1');
   },
 };
 

@@ -20,8 +20,9 @@ export const CONFIG = {
   // Bucket do Supabase Storage para fotos
   STORAGE_BUCKET: 'tags-fotos',
 
-  // Senha padrão do Modo Demonstração Local (usada APENAS se Supabase não estiver configurado)
-  // Em produção, a autenticação é feita exclusivamente pelo Supabase Auth.
+  // Modo Demonstração Local (usado APENAS enquanto Supabase não estiver configurado)
+  // Em produção com Supabase, o login seguro do Supabase Auth é exigido automaticamente.
+  DEMO_AUTO_LOGIN: true,
   // Hash SHA-256 de "toaki2026"
   DEMO_PASSWORD_HASH: '35e35838880de321e9138bebe0c89acb8381506d8648d7aae23bd0631c2d710e',
   DEMO_PASSWORD_HINT: 'toaki2026',

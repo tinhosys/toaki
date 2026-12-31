@@ -179,6 +179,36 @@ img {
   color: var(--text);
 }
 
+.brand-logo-img {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow: 0 4px 14px rgba(132, 204, 22, 0.35);
+  flex-shrink: 0;
+}
+
+.auth-logo-img {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow: 0 8px 24px rgba(132, 204, 22, 0.35);
+}
+
+.nfc-footer-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.nfc-footer-brand img {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
 .brand-icon {
   width: 40px;
   height: 40px;
