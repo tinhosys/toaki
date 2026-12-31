@@ -1,5 +1,5 @@
-import { CONFIG } from './config.js';
-import { db } from './db.js';
+import { CONFIG } from './config.js?v=1.007';
+import { db } from './db.js?v=1.007';
 import {
   CATEGORIES,
   SOCIAL_PLATFORMS,
@@ -11,7 +11,7 @@ import {
   formatPhoneBR,
   normalizeSlug,
   sanitizeUrl,
-} from './security.js';
+} from './security.js?v=1.007';
 
 const $ = (sel) => document.querySelector(sel);
 

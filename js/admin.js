@@ -1,5 +1,5 @@
-import { CONFIG } from './config.js';
-import { auth, db } from './db.js';
+import { CONFIG } from './config.js?v=1.007';
+import { auth, db } from './db.js?v=1.007';
 import {
   CATEGORIES,
   SOCIAL_PLATFORMS,
@@ -8,8 +8,8 @@ import {
   escapeHtml,
   formatPhoneBR,
   normalizeSlug,
-} from './security.js';
-import { downloadStaticTagHtml } from './static-export.js';
+} from './security.js?v=1.007';
+import { downloadStaticTagHtml } from './static-export.js?v=1.007';
 
 // Estado em memória
 let allTags = [];
