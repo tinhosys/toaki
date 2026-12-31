@@ -5,14 +5,13 @@
  * - Modo Supabase (Produção): Supabase Auth + Tabela `tags` com RLS + RPC `get_public_tag`
  * - Modo Demo Local (Fallback): localStorage com 3 tags de exemplo prontas para testar
  */
-import { CONFIG, isSupabaseConfigured } from './config.js?v=1.013';
-import { isValidSlug, normalizeSlug, sanitizeUrl, sha256Hex } from './security.js?v=1.013';
+import { CONFIG, isSupabaseConfigured } from './config.js?v=1.014';
+import { isValidSlug, normalizeSlug, sanitizeUrl, sha256Hex } from './security.js?v=1.014';
 
 const DEMO_STORAGE_KEY = 'toaki_tags_v1';
 const DEMO_SESSION_KEY = 'toaki_demo_session_v1';
 const PIN_STATE_KEY = 'toaki_pin_state_v2';
 const UNLOCKED_SESSION_KEY = 'toaki_unlocked_v1';
-const DEV_PREVIEW_KEY = 'toaki_dev_preview_v1';
 const BIO_CRED_KEY = 'toaki_bio_cred_v1';
 
 let supabaseClient = null;
@@ -298,9 +297,6 @@ export const auth = {
   },
 
   async getSession() {
-    if (sessionStorage.getItem(DEV_PREVIEW_KEY) === '1') {
-      return { user: { email: CONFIG.ADMIN_EMAIL }, mode: 'preview' };
-    }
     if (sessionStorage.getItem(UNLOCKED_SESSION_KEY) === '1') {
       const sb = getSupabase();
       if (sb) {
@@ -311,15 +307,6 @@ export const auth = {
       if (demo) return JSON.parse(demo);
     }
     return null;
-  },
-
-  enterTempPreview() {
-    sessionStorage.setItem(DEV_PREVIEW_KEY, '1');
-    return { user: { email: CONFIG.ADMIN_EMAIL }, mode: 'preview' };
-  },
-
-  isTempPreview() {
-    return sessionStorage.getItem(DEV_PREVIEW_KEY) === '1';
   },
 
   async hasPersistedSession() {
@@ -531,7 +518,6 @@ export const auth = {
   async signOut() {
     // Mantém refresh_token se biometria estiver ativa para permitir reentrada rápida por digital/Face ID
     sessionStorage.removeItem(UNLOCKED_SESSION_KEY);
-    sessionStorage.removeItem(DEV_PREVIEW_KEY);
     sessionStorage.removeItem(DEMO_SESSION_KEY);
     if (!this.isBiometricEnabled()) {
       const sb = getSupabase();
@@ -546,7 +532,7 @@ export const auth = {
 
 export const db = {
   async listTags() {
-    const sb = auth.isTempPreview() ? null : getSupabase();
+    const sb = getSupabase();
     if (sb) {
       const { data, error } = await sb
         .from('tags')
@@ -562,7 +548,7 @@ export const db = {
 
   async getTagAdmin(slug) {
     const clean = normalizeSlug(slug);
-    const sb = auth.isTempPreview() ? null : getSupabase();
+    const sb = getSupabase();
     if (sb) {
       const { data, error } = await sb
         .from('tags')
@@ -601,7 +587,7 @@ export const db = {
 
   async createTag(raw) {
     const payload = prepareTagPayload(raw);
-    const sb = auth.isTempPreview() ? null : getSupabase();
+    const sb = getSupabase();
     if (sb) {
       const { data, error } = await sb
         .from('tags')
@@ -630,7 +616,7 @@ export const db = {
 
   async updateTag(originalSlug, raw) {
     const payload = prepareTagPayload({ ...raw, slug: originalSlug });
-    const sb = auth.isTempPreview() ? null : getSupabase();
+    const sb = getSupabase();
     if (sb) {
       const { slug, ...fields } = payload;
       const { data, error } = await sb
@@ -657,7 +643,7 @@ export const db = {
 
   async deleteTag(slug) {
     const clean = normalizeSlug(slug);
-    const sb = auth.isTempPreview() ? null : getSupabase();
+    const sb = getSupabase();
     if (sb) {
       const { error } = await sb.from('tags').delete().eq('slug', clean);
       if (error) throw error;
@@ -670,7 +656,7 @@ export const db = {
   async findTagByChipId(chipId) {
     const clean = String(chipId || '').trim().toUpperCase();
     if (!clean) return null;
-    const sb = auth.isTempPreview() ? null : getSupabase();
+    const sb = getSupabase();
     if (sb) {
       const { data, error } = await sb
         .from('tags')
@@ -700,7 +686,7 @@ export const db = {
   async resetTagByChipId(chipId) {
     const clean = String(chipId || '').trim().toUpperCase();
     if (!clean) return;
-    const sb = auth.isTempPreview() ? null : getSupabase();
+    const sb = getSupabase();
     if (sb) {
       const { error } = await sb.from('tags').delete().eq('nfc_chip_id', clean);
       if (error) throw error;

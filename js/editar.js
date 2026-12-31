@@ -1,5 +1,5 @@
-import { CONFIG } from './config.js?v=1.013';
-import { auth, db } from './db.js?v=1.013';
+import { CONFIG } from './config.js?v=1.014';
+import { auth, db } from './db.js?v=1.014';
 import {
   CATEGORIES,
   EMERGENCY_RELATIONS,
@@ -13,8 +13,8 @@ import {
   getFlagImageUrl,
   maskPhoneInputValue,
   normalizeSlug,
-} from './security.js?v=1.013';
-import { downloadStaticTagHtml } from './static-export.js?v=1.013';
+} from './security.js?v=1.014';
+import { downloadStaticTagHtml } from './static-export.js?v=1.014';
 
 const $ = (sel) => document.querySelector(sel);
 

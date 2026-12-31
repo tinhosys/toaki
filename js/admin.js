@@ -1,5 +1,5 @@
-import { CONFIG } from './config.js?v=1.013';
-import { auth, db } from './db.js?v=1.013';
+import { CONFIG } from './config.js?v=1.014';
+import { auth, db } from './db.js?v=1.014';
 import {
   CATEGORIES,
   EMERGENCY_RELATIONS,
@@ -13,8 +13,8 @@ import {
   getFlagImageUrl,
   maskPhoneInputValue,
   normalizeSlug,
-} from './security.js?v=1.013';
-import { downloadStaticTagHtml } from './static-export.js?v=1.013';
+} from './security.js?v=1.014';
+import { downloadStaticTagHtml } from './static-export.js?v=1.014';
 
 // Estado em memória
 let allTags = [];
@@ -114,12 +114,6 @@ document.querySelectorAll('[data-toggle-pass]').forEach((btn) => {
     input.type = isPass ? 'text' : 'password';
     btn.textContent = isPass ? '🙈' : '👁️';
   });
-});
-
-// Botão provisório "Entrar" (para ajustes internos)
-$('#btn-temp-enter')?.addEventListener('click', () => {
-  auth.enterTempPreview();
-  showAdmin();
 });
 
 $('#btn-bio-login').addEventListener('click', async () => {
