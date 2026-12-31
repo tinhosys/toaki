@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=1.009" />
+  <link rel="stylesheet" href="css/styles.css?v=1.010" />
   <!-- Supabase JS v2 (carregado para modo produção) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -28,9 +28,9 @@
 
       <form id="login-form" class="form-grid" autocomplete="off">
         <div class="field col-12">
-          <label for="login-password">Senha de Acesso</label>
+          <label for="login-password">Senha de Acesso (6 dígitos)</label>
           <div class="password-wrap">
-            <input type="password" id="login-password" required placeholder="Digite sua senha" autocomplete="current-password" inputmode="text" />
+            <input type="password" id="login-password" required maxlength="6" pattern="[0-9]{6}" placeholder="Digite os 6 dígitos" autocomplete="current-password" inputmode="numeric" />
             <button type="button" class="btn-eye" data-toggle-pass="login-password" aria-label="Mostrar ou ocultar senha" title="Mostrar/ocultar senha">👁️</button>
           </div>
         </div>
@@ -47,7 +47,7 @@
         <div id="login-error" class="col-12 hidden" style="color:#b91c1c;font-size:0.85rem;font-weight:600;text-align:center;"></div>
       </form>
       <div class="auth-footer-bar">
-        <span class="footer-version" style="margin:0;" data-app-version>Versão 1.009</span>
+        <span class="footer-version" style="margin:0;" data-app-version>Versão 1.010</span>
         <button type="button" class="btn btn-secondary btn-sm" id="btn-temp-enter" style="font-size:0.75rem;padding:5px 12px;">Entrar</button>
       </div>
     </div>
@@ -352,18 +352,29 @@
         <button type="button" class="btn btn-secondary btn-sm" id="btn-close-security">✕</button>
       </div>
 
+      <div id="pin-status-banner" style="padding:10px 12px;border-radius:12px;font-size:0.82rem;font-weight:600;margin-bottom:14px;background:#f8fafc;border:1px solid var(--border);color:#334155;"></div>
+
       <form id="change-password-form" class="form-grid" style="margin-bottom:18px;">
         <div class="field col-12">
-          <label for="sec-cur-pass">Senha Atual</label>
-          <input type="password" id="sec-cur-pass" required placeholder="Digite a senha atual (padrão: 0000)" />
+          <label for="sec-cur-pass">Senha Atual (ou Senha do Administrador)</label>
+          <div class="password-wrap">
+            <input type="password" id="sec-cur-pass" required maxlength="6" inputmode="numeric" placeholder="6 dígitos (padrão: 000000)" />
+            <button type="button" class="btn-eye" data-toggle-pass="sec-cur-pass" aria-label="Mostrar senha">👁️</button>
+          </div>
         </div>
         <div class="field col-6">
-          <label for="sec-new-pass">Nova Senha</label>
-          <input type="password" id="sec-new-pass" required minlength="4" placeholder="Mín. 4 caracteres" />
+          <label for="sec-new-pass">Nova Senha (6 dígitos)</label>
+          <div class="password-wrap">
+            <input type="password" id="sec-new-pass" required maxlength="6" pattern="[0-9]{6}" inputmode="numeric" placeholder="6 dígitos" />
+            <button type="button" class="btn-eye" data-toggle-pass="sec-new-pass" aria-label="Mostrar senha">👁️</button>
+          </div>
         </div>
         <div class="field col-6">
           <label for="sec-confirm-pass">Confirmar Nova Senha</label>
-          <input type="password" id="sec-confirm-pass" required minlength="4" placeholder="Repita a nova senha" />
+          <div class="password-wrap">
+            <input type="password" id="sec-confirm-pass" required maxlength="6" pattern="[0-9]{6}" inputmode="numeric" placeholder="Repita os 6 dígitos" />
+            <button type="button" class="btn-eye" data-toggle-pass="sec-confirm-pass" aria-label="Mostrar senha">👁️</button>
+          </div>
         </div>
         <div class="col-12">
           <button type="submit" class="btn btn-primary btn-block" id="btn-save-password">
@@ -410,6 +421,6 @@
 
   <div id="toast" class="toast"></div>
 
-  <script type="module" src="js/admin.js?v=1.009"></script>
+  <script type="module" src="js/admin.js?v=1.010"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
-import { CONFIG } from './config.js?v=1.009';
-import { auth, db } from './db.js?v=1.009';
+import { CONFIG } from './config.js?v=1.010';
+import { auth, db } from './db.js?v=1.010';
 import {
   CATEGORIES,
   SOCIAL_PLATFORMS,
@@ -9,8 +9,8 @@ import {
   formatPhoneBR,
   maskPhoneInputValue,
   normalizeSlug,
-} from './security.js?v=1.009';
-import { downloadStaticTagHtml } from './static-export.js?v=1.009';
+} from './security.js?v=1.010';
+import { downloadStaticTagHtml } from './static-export.js?v=1.010';
 
 const $ = (sel) => document.querySelector(sel);
 

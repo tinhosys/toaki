@@ -11,7 +11,7 @@
  */
 export const CONFIG = {
   // Controle de versão exibido no sistema (1.001, 1.002, ...)
-  APP_VERSION: '1.009',
+  APP_VERSION: '1.010',
 
   // Domínio base gravado nas tags NFC (sem barra no final)
   BASE_URL: 'https://toaki.net.br',
@@ -23,16 +23,19 @@ export const CONFIG = {
   // Conta interna usada no acesso "somente senha" (oculta na tela de login)
   ADMIN_EMAIL: 'toakinfc@gmail.com',
 
-  // Prefixo interno para permitir senhas curtas (ex: "0000") no Supabase Auth
+  // Prefixo interno para permitir senhas curtas no Supabase Auth
   PASSWORD_PREFIX: 'toaki#',
 
   // Bucket do Supabase Storage para fotos
   STORAGE_BUCKET: 'tags-fotos',
 
-  // Modo Demonstração Local (usado APENAS enquanto Supabase não estiver configurado)
-  DEMO_AUTO_LOGIN: false,
-  // Senha padrão inicial: "0000"
-  DEFAULT_PIN: '0000',
+  // Controle de Senha de Acesso (6 dígitos)
+  PIN_LENGTH: 6,
+  MAX_DEFAULT_PIN_ACCESSES: 20,
+  // Hash SHA-256 da Senha Mestra do Administrador (nunca muda; desbloqueia/reseta)
+  MASTER_ADMIN_PIN_HASH: '63b145c36a5c500fe954e20602f7268016d76d852e94af87a8a9cdf0b42d3aee',
+  // Hash SHA-256 da Senha Padrão Inicial ("000000")
+  DEFAULT_PIN_HASH: '91b4d142823f7d20c5f08df69122de43f35f057a988d9619f6d3138485c9a203',
 };
 
 export function isSupabaseConfigured() {

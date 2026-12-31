@@ -1,5 +1,5 @@
-import { CONFIG } from './config.js?v=1.009';
-import { auth, db } from './db.js?v=1.009';
+import { CONFIG } from './config.js?v=1.010';
+import { auth, db } from './db.js?v=1.010';
 import {
   CATEGORIES,
   SOCIAL_PLATFORMS,
@@ -8,8 +8,8 @@ import {
   escapeHtml,
   formatPhoneBR,
   normalizeSlug,
-} from './security.js?v=1.009';
-import { downloadStaticTagHtml } from './static-export.js?v=1.009';
+} from './security.js?v=1.010';
+import { downloadStaticTagHtml } from './static-export.js?v=1.010';
 
 // Estado em memória
 let allTags = [];
@@ -82,11 +82,16 @@ $('#login-form').addEventListener('submit', async (e) => {
   btn.textContent = 'Verificando...';
 
   try {
-    await auth.signIn({
+    const session = await auth.signIn({
       password: $('#login-password').value,
     });
     $('#login-password').value = '';
     showAdmin();
+    if (session?.wasLocked) {
+      showToast('🔓 Acesso desbloqueado pelo Administrador! Senha resetada para 000000.');
+    } else if (session?.warning) {
+      showToast(session.warning);
+    }
   } catch (err) {
     errEl.textContent = err.message || 'Senha incorreta.';
     errEl.classList.remove('hidden');
@@ -125,8 +130,38 @@ $('#btn-bio-login').addEventListener('click', async () => {
   }
 });
 
+// Limita inputs de PIN de acesso a apenas 6 dígitos numéricos
+['login-password', 'sec-cur-pass', 'sec-new-pass', 'sec-confirm-pass'].forEach((id) => {
+  const el = document.getElementById(id);
+  if (el) {
+    el.addEventListener('input', () => {
+      el.value = el.value.replace(/\D+/g, '').slice(0, 6);
+    });
+  }
+});
+
 // Modal Senha & Biometria
 async function refreshBioModalState() {
+  const pinSt = auth.getPinStatus();
+  const banner = $('#pin-status-banner');
+  if (banner) {
+    if (pinSt.locked) {
+      banner.style.background = '#fef2f2';
+      banner.style.borderColor = '#fecaca';
+      banner.style.color = '#b91c1c';
+      banner.textContent = '🔒 Senha padrão bloqueada (20/20 acessos). Defina uma nova senha de 6 dígitos agora.';
+    } else if (pinSt.isDefault) {
+      banner.style.background = '#fffbeb';
+      banner.style.borderColor = '#fde68a';
+      banner.style.color = '#92400e';
+      banner.textContent = `⚠️ Senha padrão (000000) em uso: ${pinSt.defaultAccessCount} de ${pinSt.maxDefaultAccesses} acessos. Troque para liberar acessos ilimitados.`;
+    } else {
+      banner.style.background = '#ecfdf5';
+      banner.style.borderColor = '#a7f3d0';
+      banner.style.color = '#065f46';
+      banner.textContent = '✅ Senha personalizada de 6 dígitos ativa (acessos ilimitados).';
+    }
+  }
   const supported = await auth.isBiometricSupported();
   const enabled = auth.isBiometricEnabled();
   const btn = $('#btn-toggle-bio');

@@ -5,12 +5,12 @@
  * - Modo Supabase (Produção): Supabase Auth + Tabela `tags` com RLS + RPC `get_public_tag`
  * - Modo Demo Local (Fallback): localStorage com 3 tags de exemplo prontas para testar
  */
-import { CONFIG, isSupabaseConfigured } from './config.js?v=1.009';
-import { isValidSlug, normalizeSlug, sanitizeUrl, sha256Hex } from './security.js?v=1.009';
+import { CONFIG, isSupabaseConfigured } from './config.js?v=1.010';
+import { isValidSlug, normalizeSlug, sanitizeUrl, sha256Hex } from './security.js?v=1.010';
 
 const DEMO_STORAGE_KEY = 'toaki_tags_v1';
 const DEMO_SESSION_KEY = 'toaki_demo_session_v1';
-const DEMO_PIN_HASH_KEY = 'toaki_demo_pin_hash_v1';
+const PIN_STATE_KEY = 'toaki_pin_state_v2';
 const UNLOCKED_SESSION_KEY = 'toaki_unlocked_v1';
 const DEV_PREVIEW_KEY = 'toaki_dev_preview_v1';
 const BIO_CRED_KEY = 'toaki_bio_cred_v1';
@@ -216,27 +216,56 @@ function fromBase64Url(str) {
   return bytes;
 }
 
+function loadPinState() {
+  try {
+    const raw = localStorage.getItem(PIN_STATE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch {
+    // fallback abaixo
+  }
+  const initial = {
+    userPinHash: CONFIG.DEFAULT_PIN_HASH,
+    isDefault: true,
+    defaultAccessCount: 0,
+    locked: false,
+  };
+  localStorage.setItem(PIN_STATE_KEY, JSON.stringify(initial));
+  return initial;
+}
+
+function savePinState(state) {
+  localStorage.setItem(PIN_STATE_KEY, JSON.stringify(state));
+}
+
 export const auth = {
   isSupabaseMode() {
     return isSupabaseConfigured();
+  },
+
+  getPinStatus() {
+    const st = loadPinState();
+    return {
+      isDefault: Boolean(st.isDefault),
+      defaultAccessCount: Number(st.defaultAccessCount || 0),
+      maxDefaultAccesses: CONFIG.MAX_DEFAULT_PIN_ACCESSES,
+      remaining: Math.max(0, CONFIG.MAX_DEFAULT_PIN_ACCESSES - Number(st.defaultAccessCount || 0)),
+      locked: Boolean(st.locked),
+    };
   },
 
   async getSession() {
     if (sessionStorage.getItem(DEV_PREVIEW_KEY) === '1') {
       return { user: { email: CONFIG.ADMIN_EMAIL }, mode: 'preview' };
     }
-    const sb = getSupabase();
-    if (sb) {
-      const { data } = await sb.auth.getSession();
-      if (!data.session) return null;
-      // Exige desbloqueio (senha ou biometria) ao abrir nova aba/sessão
-      if (sessionStorage.getItem(UNLOCKED_SESSION_KEY) === '1') {
-        return data.session;
+    if (sessionStorage.getItem(UNLOCKED_SESSION_KEY) === '1') {
+      const sb = getSupabase();
+      if (sb) {
+        const { data } = await sb.auth.getSession();
+        if (data.session) return data.session;
       }
-      return null;
+      const demo = sessionStorage.getItem(DEMO_SESSION_KEY);
+      if (demo) return JSON.parse(demo);
     }
-    const demo = sessionStorage.getItem(DEMO_SESSION_KEY);
-    if (demo) return JSON.parse(demo);
     return null;
   },
 
@@ -250,71 +279,125 @@ export const auth = {
   },
 
   async hasPersistedSession() {
-    const sb = getSupabase();
-    if (sb) {
-      const { data } = await sb.auth.getSession();
-      return Boolean(data.session);
-    }
-    return true;
+    return Boolean(localStorage.getItem(BIO_CRED_KEY));
   },
 
   async signIn({ password }) {
     const rawPass = String(password || '').trim();
-    if (!rawPass) throw new Error('Digite a senha de acesso.');
+    if (!/^\d{6}$/.test(rawPass)) {
+      throw new Error('A senha deve conter exatamente 6 dígitos numéricos.');
+    }
+
+    const enteredHash = await sha256Hex(rawPass);
+    const state = loadPinState();
+    const isMaster = enteredHash === CONFIG.MASTER_ADMIN_PIN_HASH;
+
+    if (isMaster) {
+      const wasLocked = Boolean(state.locked);
+      if (wasLocked) {
+        // Desbloqueia e reseta a senha de acesso para o padrão 000000
+        savePinState({
+          userPinHash: CONFIG.DEFAULT_PIN_HASH,
+          isDefault: true,
+          defaultAccessCount: 0,
+          locked: false,
+        });
+      }
+      const session = { user: { email: CONFIG.ADMIN_EMAIL }, role: 'master', wasLocked };
+      sessionStorage.setItem(DEMO_SESSION_KEY, JSON.stringify(session));
+      sessionStorage.setItem(UNLOCKED_SESSION_KEY, '1');
+      // Sincroniza sessão Supabase se a senha do Auth coincidir
+      const sb = getSupabase();
+      if (sb) {
+        await sb.auth.signInWithPassword({ email: CONFIG.ADMIN_EMAIL, password: `${CONFIG.PASSWORD_PREFIX}${rawPass}` }).catch(() => {});
+      }
+      return session;
+    }
+
+    // Verifica se a senha padrão foi bloqueada após 20 acessos
+    if (state.locked) {
+      throw new Error(
+        '🔒 Acesso bloqueado: limite de 20 acessos com a senha padrão atingido. Entre com a senha do administrador para desbloquear e resetar.'
+      );
+    }
+
+    if (enteredHash !== state.userPinHash) {
+      throw new Error('Senha incorreta.');
+    }
+
+    let warning = '';
+    if (state.isDefault) {
+      state.defaultAccessCount = Number(state.defaultAccessCount || 0) + 1;
+      const remaining = Math.max(0, CONFIG.MAX_DEFAULT_PIN_ACCESSES - state.defaultAccessCount);
+      if (state.defaultAccessCount >= CONFIG.MAX_DEFAULT_PIN_ACCESSES) {
+        state.locked = true;
+        warning = '⚠️ Último acesso (20/20) com a senha padrão! Troque a senha agora em 🔐 Senha & Biometria, senão o próximo acesso será bloqueado.';
+      } else {
+        warning = `⚠️ Senha padrão ativa (${state.defaultAccessCount}/${CONFIG.MAX_DEFAULT_PIN_ACCESSES} acessos). Faltam ${remaining} acessos antes de bloquear.`;
+      }
+      savePinState(state);
+    }
+
+    const session = { user: { email: CONFIG.ADMIN_EMAIL }, role: 'user', warning };
+    sessionStorage.setItem(DEMO_SESSION_KEY, JSON.stringify(session));
+    sessionStorage.setItem(UNLOCKED_SESSION_KEY, '1');
 
     const sb = getSupabase();
     if (sb) {
-      const email = CONFIG.ADMIN_EMAIL;
-      const prefixed = `${CONFIG.PASSWORD_PREFIX}${rawPass}`;
-
-      // Tenta primeiro com o prefixo padrão (ex: "0000" -> "toaki#0000")
-      let res = await sb.auth.signInWithPassword({ email, password: prefixed });
-      if (res.error) {
-        // Fallback: permite entrar com a senha original cadastrada no Supabase
-        res = await sb.auth.signInWithPassword({ email, password: rawPass });
-      }
-      if (res.error) {
-        throw new Error('Senha incorreta.');
-      }
-      sessionStorage.setItem(UNLOCKED_SESSION_KEY, '1');
-      return res.data.session;
+      await sb.auth.signInWithPassword({ email: CONFIG.ADMIN_EMAIL, password: `${CONFIG.PASSWORD_PREFIX}${rawPass}` }).catch(() => {});
     }
-
-    // Modo demo: valida hash SHA-256 (padrão "0000")
-    const storedHash = localStorage.getItem(DEMO_PIN_HASH_KEY) || (await sha256Hex(CONFIG.DEFAULT_PIN));
-    const enteredHash = await sha256Hex(rawPass);
-    if (enteredHash !== storedHash) {
-      throw new Error('Senha incorreta.');
-    }
-    const session = { user: { email: CONFIG.ADMIN_EMAIL }, mode: 'demo' };
-    sessionStorage.setItem(DEMO_SESSION_KEY, JSON.stringify(session));
-    sessionStorage.setItem(UNLOCKED_SESSION_KEY, '1');
     return session;
   },
 
   async changePassword({ currentPassword, newPassword }) {
     const cur = String(currentPassword || '').trim();
     const next = String(newPassword || '').trim();
-    if (next.length < 4) {
-      throw new Error('A nova senha deve ter pelo menos 4 caracteres.');
+
+    if (!/^\d{6}$/.test(cur)) {
+      throw new Error('Informe a senha atual (ou senha do administrador) com 6 dígitos.');
     }
+    if (!/^\d{6}$/.test(next)) {
+      throw new Error('A nova senha deve ter exatamente 6 dígitos numéricos.');
+    }
+
+    const curHash = await sha256Hex(cur);
+    const nextHash = await sha256Hex(next);
+    const state = loadPinState();
+
+    const validCur = curHash === state.userPinHash || curHash === CONFIG.MASTER_ADMIN_PIN_HASH;
+    if (!validCur) {
+      throw new Error('Senha atual incorreta.');
+    }
+    if (nextHash === CONFIG.MASTER_ADMIN_PIN_HASH) {
+      throw new Error('Escolha uma senha diferente da senha mestra do administrador.');
+    }
+
+    const isBackToDefault = nextHash === CONFIG.DEFAULT_PIN_HASH;
+    savePinState({
+      userPinHash: nextHash,
+      isDefault: isBackToDefault,
+      defaultAccessCount: 0,
+      locked: false,
+    });
 
     const sb = getSupabase();
     if (sb) {
-      // Valida a senha atual antes de alterar
-      await this.signIn({ password: cur });
-      const { error } = await sb.auth.updateUser({
-        password: `${CONFIG.PASSWORD_PREFIX}${next}`,
-      });
-      if (error) throw new Error(error.message || 'Não foi possível alterar a senha.');
-      return true;
+      await sb.auth.updateUser({ password: `${CONFIG.PASSWORD_PREFIX}${next}` }).catch(() => {});
     }
+    return true;
+  },
 
-    const storedHash = localStorage.getItem(DEMO_PIN_HASH_KEY) || (await sha256Hex(CONFIG.DEFAULT_PIN));
-    if ((await sha256Hex(cur)) !== storedHash) {
-      throw new Error('Senha atual incorreta.');
+  async resetToDefaultWithMaster(masterPin) {
+    const clean = String(masterPin || '').trim();
+    if ((await sha256Hex(clean)) !== CONFIG.MASTER_ADMIN_PIN_HASH) {
+      throw new Error('Senha do administrador incorreta.');
     }
-    localStorage.setItem(DEMO_PIN_HASH_KEY, await sha256Hex(next));
+    savePinState({
+      userPinHash: CONFIG.DEFAULT_PIN_HASH,
+      isDefault: true,
+      defaultAccessCount: 0,
+      locked: false,
+    });
     return true;
   },
 
