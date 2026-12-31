@@ -140,17 +140,21 @@ img {
   border-color: #34d399;
 }
 
-.version-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 4px 10px;
-  border-radius: 999px;
-  font-size: 0.74rem;
-  font-weight: 700;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  background: #f1f5f9;
-  color: #475569;
-  border: 1px solid #cbd5e1;
+.app-footer {
+  text-align: center;
+  margin-top: 28px;
+  padding: 12px 0 4px;
+  font-size: 0.72rem;
+  color: #94a3b8;
+  letter-spacing: 0.03em;
+}
+
+.footer-version {
+  text-align: center;
+  margin-top: 18px;
+  font-size: 0.7rem;
+  color: #94a3b8;
+  letter-spacing: 0.03em;
 }
 
 .btn-sm {
