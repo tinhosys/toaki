@@ -11,10 +11,10 @@
  */
 export const CONFIG = {
   // Controle de versão exibido no sistema (1.001, 1.002, ...)
-  APP_VERSION: '1.001',
+  APP_VERSION: '1.002',
 
   // Domínio base gravado nas tags NFC (sem barra no final)
-  BASE_URL: 'https://tinhosys.github.io/toaki',
+  BASE_URL: 'https://toaki.net.br',
 
   // Credenciais públicas do Supabase (NUNCA coloque a service_role key aqui!)
   SUPABASE_URL: '',
