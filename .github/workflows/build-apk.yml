@@ -9,6 +9,9 @@ on:
       - '.github/workflows/build-apk.yml'
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
@@ -32,9 +35,25 @@ jobs:
         working-directory: android-app
         run: gradle assembleDebug --no-daemon
 
+      - name: Rename APK to ToAki-NFC.apk
+        run: cp android-app/app/build/outputs/apk/debug/app-debug.apk ToAki-NFC.apk
+
       - name: Upload TôAki APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: ToAki-NFC-APK
-          path: android-app/app/build/outputs/apk/debug/app-debug.apk
+          path: ToAki-NFC.apk
           retention-days: 90
+
+      - name: Publish Direct APK Download (GitHub Release)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view latest >/dev/null 2>&1; then
+            gh release upload latest ToAki-NFC.apk --clobber
+          else
+            gh release create latest ToAki-NFC.apk \
+              --title "TôAki NFC — App Android" \
+              --notes "Download direto do aplicativo Android TôAki NFC (sem ZIP)." \
+              --latest
+          fi
