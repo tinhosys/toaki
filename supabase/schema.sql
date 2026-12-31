@@ -7,6 +7,7 @@
 CREATE TABLE IF NOT EXISTS public.tags (
   slug TEXT PRIMARY KEY
     CONSTRAINT slug_format CHECK (slug ~ '^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$'),
+  nfc_chip_id TEXT UNIQUE DEFAULT NULL,
   categoria TEXT NOT NULL DEFAULT 'chaveiro'
     CONSTRAINT categoria_valida CHECK (categoria IN ('chaveiro', 'pet', 'crianca', 'pessoa', 'objeto')),
   foto_url TEXT DEFAULT '',
@@ -36,6 +37,9 @@ CREATE TABLE IF NOT EXISTS public.tags (
   criado_em TIMESTAMPTZ NOT NULL DEFAULT now(),
   atualizado_em TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Migração segura para bancos já existentes (adiciona nfc_chip_id se ainda não existir)
+ALTER TABLE public.tags ADD COLUMN IF NOT EXISTS nfc_chip_id TEXT UNIQUE DEFAULT NULL;
 
 -- 2. Trigger para atualizar `atualizado_em` automaticamente
 CREATE OR REPLACE FUNCTION public.set_atualizado_em()

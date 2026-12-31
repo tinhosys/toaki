@@ -1,5 +1,5 @@
-import { CONFIG } from './config.js?v=1.007';
-import { auth, db } from './db.js?v=1.007';
+import { CONFIG } from './config.js?v=1.008';
+import { auth, db } from './db.js?v=1.008';
 import {
   CATEGORIES,
   SOCIAL_PLATFORMS,
@@ -9,8 +9,8 @@ import {
   formatPhoneBR,
   maskPhoneInputValue,
   normalizeSlug,
-} from './security.js?v=1.007';
-import { downloadStaticTagHtml } from './static-export.js?v=1.007';
+} from './security.js?v=1.008';
+import { downloadStaticTagHtml } from './static-export.js?v=1.008';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -67,9 +67,17 @@ async function init() {
 
 function populateForm(tag) {
   $('#header-slug').textContent = '/' + tag.slug;
-  $('#btn-view-public').href = `tag.html?slug=${encodeURIComponent(tag.slug)}`;
+  const host = window.location.hostname;
+  $('#btn-view-public').href =
+    host === 'toaki.net.br' || host === 'www.toaki.net.br'
+      ? `/${encodeURIComponent(tag.slug)}`
+      : `tag.html?slug=${encodeURIComponent(tag.slug)}`;
 
   $('#e-slug').value = tag.slug;
+  $('#e-nfc-id').value = tag.nfc_chip_id || '';
+  if (tag.nfc_chip_id) {
+    $('#btn-e-reset-chip').classList.remove('hidden');
+  }
   $('#e-categoria').value = tag.categoria || 'chaveiro';
   $('#e-nome').value = tag.nome || '';
   $('#e-nome-popular').value = tag.nome_popular || '';
@@ -151,6 +159,7 @@ function collectFormState() {
 
   return {
     slug: currentTag.slug,
+    nfc_chip_id: currentTag.nfc_chip_id || null,
     categoria: $('#e-categoria').value,
     foto_url: fotoUrl,
     nome: $('#e-nome').value,
@@ -227,10 +236,8 @@ function updateLivePreview() {
 $('#edit-tag-form').addEventListener('input', updateLivePreview);
 $('#edit-tag-form').addEventListener('change', updateLivePreview);
 
-// Foto
-$('#btn-e-photo').addEventListener('click', () => $('#e-foto-file').click());
-$('#e-foto-file').addEventListener('change', async (e) => {
-  const file = e.target.files?.[0];
+// Foto (Câmera + Galeria)
+async function handleEditPhotoFile(file) {
   if (!file) return;
   try {
     const compressed = await compressImageFile(file);
@@ -239,6 +246,28 @@ $('#e-foto-file').addEventListener('change', async (e) => {
     updateLivePreview();
   } catch (err) {
     showToast(err.message);
+  }
+}
+$('#btn-e-camera').addEventListener('click', () => $('#e-foto-camera').click());
+$('#e-foto-camera').addEventListener('change', (e) => handleEditPhotoFile(e.target.files?.[0]));
+$('#btn-e-photo').addEventListener('click', () => $('#e-foto-file').click());
+$('#e-foto-file').addEventListener('change', (e) => handleEditPhotoFile(e.target.files?.[0]));
+
+// Reset da Tag com aviso duplo na tela de edição
+$('#btn-e-reset-chip').addEventListener('click', async () => {
+  if (!currentTag?.nfc_chip_id) return;
+  const ok1 = confirm(`⚠️ AVISO 1/2: Deseja resetar o chip NFC "${currentTag.nfc_chip_id}" e apagar os dados desta tag?`);
+  if (!ok1) return;
+  const ok2 = confirm(`🚨 CONFIRMAÇÃO FINAL (2/2): Esta exclusão é irreversível. Confirma zerar a tag "/${currentTag.slug}"?`);
+  if (!ok2) return;
+  try {
+    await db.resetTagByChipId(currentTag.nfc_chip_id);
+    if (window.ToAkiAndroidNFC && typeof window.ToAkiAndroidNFC.resetTag === 'function') {
+      window.ToAkiAndroidNFC.resetTag();
+    }
+    window.location.href = 'index.html';
+  } catch (err) {
+    showToast('Erro ao resetar tag: ' + err.message);
   }
 });
 

@@ -5,8 +5,8 @@
  * - Modo Supabase (Produção): Supabase Auth + Tabela `tags` com RLS + RPC `get_public_tag`
  * - Modo Demo Local (Fallback): localStorage com 3 tags de exemplo prontas para testar
  */
-import { CONFIG, isSupabaseConfigured } from './config.js?v=1.007';
-import { isValidSlug, normalizeSlug, sanitizeUrl, sha256Hex } from './security.js?v=1.007';
+import { CONFIG, isSupabaseConfigured } from './config.js?v=1.008';
+import { isValidSlug, normalizeSlug, sanitizeUrl, sha256Hex } from './security.js?v=1.008';
 
 const DEMO_STORAGE_KEY = 'toaki_tags_v1';
 const DEMO_SESSION_KEY = 'toaki_demo_session_v1';
@@ -164,8 +164,11 @@ function prepareTagPayload(data) {
         .filter((r) => r.url)
     : [];
 
+  const rawChipId = String(data.nfc_chip_id || '').trim().toUpperCase().slice(0, 64);
+
   return {
     slug,
+    nfc_chip_id: rawChipId || null,
     categoria: ['chaveiro', 'pet', 'crianca', 'pessoa', 'objeto'].includes(data.categoria)
       ? data.categoria
       : 'chaveiro',
@@ -533,6 +536,35 @@ export const db = {
       return;
     }
     const tags = loadDemoTags().filter((t) => t.slug !== clean);
+    saveDemoTags(tags);
+  },
+
+  async findTagByChipId(chipId) {
+    const clean = String(chipId || '').trim().toUpperCase();
+    if (!clean) return null;
+    const sb = auth.isTempPreview() ? null : getSupabase();
+    if (sb) {
+      const { data, error } = await sb
+        .from('tags')
+        .select('*')
+        .eq('nfc_chip_id', clean)
+        .maybeSingle();
+      if (error) throw error;
+      return data;
+    }
+    return loadDemoTags().find((t) => (t.nfc_chip_id || '').toUpperCase() === clean) || null;
+  },
+
+  async resetTagByChipId(chipId) {
+    const clean = String(chipId || '').trim().toUpperCase();
+    if (!clean) return;
+    const sb = auth.isTempPreview() ? null : getSupabase();
+    if (sb) {
+      const { error } = await sb.from('tags').delete().eq('nfc_chip_id', clean);
+      if (error) throw error;
+      return;
+    }
+    const tags = loadDemoTags().filter((t) => (t.nfc_chip_id || '').toUpperCase() !== clean);
     saveDemoTags(tags);
   },
 

@@ -1,5 +1,5 @@
-import { CONFIG } from './config.js?v=1.007';
-import { auth, db } from './db.js?v=1.007';
+import { CONFIG } from './config.js?v=1.008';
+import { auth, db } from './db.js?v=1.008';
 import {
   CATEGORIES,
   SOCIAL_PLATFORMS,
@@ -8,8 +8,8 @@ import {
   escapeHtml,
   formatPhoneBR,
   normalizeSlug,
-} from './security.js?v=1.007';
-import { downloadStaticTagHtml } from './static-export.js?v=1.007';
+} from './security.js?v=1.008';
+import { downloadStaticTagHtml } from './static-export.js?v=1.008';
 
 // Estado em memória
 let allTags = [];
@@ -31,6 +31,10 @@ function getPublicProductionUrl(slug) {
 }
 
 function getLocalPreviewUrl(slug) {
+  const host = window.location.hostname;
+  if (host === 'toaki.net.br' || host === 'www.toaki.net.br') {
+    return `/${encodeURIComponent(slug)}`;
+  }
   return `tag.html?slug=${encodeURIComponent(slug)}`;
 }
 
@@ -278,6 +282,7 @@ function renderTags() {
       </div>
 
       <div style="font-size:0.83rem;color:var(--text-muted);display:flex;flex-wrap:wrap;gap:10px;">
+        ${tag.nfc_chip_id ? `<span title="ID do Chip NFC">🪪 ${escapeHtml(tag.nfc_chip_id)}</span>` : ''}
         ${tag.telefone ? `<span>📱 ${escapeHtml(formatPhoneBR(tag.telefone))}</span>` : ''}
         ${tag.cidade ? `<span>📍 ${escapeHtml(tag.cidade)}${tag.uf ? '/' + escapeHtml(tag.uf) : ''}</span>` : ''}
         ${tag.tipagem_sanguinea ? `<span>🩸 ${escapeHtml(tag.tipagem_sanguinea)}</span>` : ''}
@@ -368,16 +373,191 @@ $('#c-slug').addEventListener('input', (e) => {
   e.target.value = normalizeSlug(e.target.value);
 });
 
-// Upload de Foto
-$('#btn-c-photo').addEventListener('click', () => $('#c-foto-file').click());
-$('#c-foto-file').addEventListener('change', async (e) => {
-  const file = e.target.files?.[0];
+// Upload de Foto (Câmera + Galeria)
+async function handleCreatePhotoFile(file) {
   if (!file) return;
   try {
     pendingPhoto = await compressImageFile(file);
     $('#c-photo-preview').innerHTML = `<img src="${pendingPhoto.dataUrl}" alt="Prévia" />`;
   } catch (err) {
     showToast(err.message);
+  }
+}
+$('#btn-c-camera').addEventListener('click', () => $('#c-foto-camera').click());
+$('#c-foto-camera').addEventListener('change', (e) => handleCreatePhotoFile(e.target.files?.[0]));
+$('#btn-c-photo').addEventListener('click', () => $('#c-foto-file').click());
+$('#c-foto-file').addEventListener('change', (e) => handleCreatePhotoFile(e.target.files?.[0]));
+
+// ============================================================
+// LEITOR NFC + LED VERDE/VERMELHO + RESET COM AVISO DUPLO
+// ============================================================
+let scannedChipState = { id: '', hasData: false, linkedTag: null };
+let resetStep = 0;
+
+function setNfcLedStatus(mode, title, desc, chipId = '') {
+  const bar = $('#c-nfc-bar');
+  const led = $('#c-nfc-led');
+  const resetBtn = $('#btn-reset-nfc');
+  bar.classList.remove('led-green', 'led-red');
+  led.classList.remove('green', 'red');
+
+  if (chipId) $('#c-nfc-id').value = chipId;
+
+  if (mode === 'green') {
+    bar.classList.add('led-green');
+    led.classList.add('green');
+    resetBtn.classList.add('hidden');
+  } else if (mode === 'red') {
+    bar.classList.add('led-red');
+    led.classList.add('red');
+    resetBtn.classList.remove('hidden');
+  } else {
+    resetBtn.classList.add('hidden');
+  }
+  $('#c-nfc-status-title').textContent = title;
+  $('#c-nfc-status-desc').textContent = desc;
+}
+
+async function processScannedNfcChip(serialNumber, hasNdefData) {
+  const chipId = String(serialNumber || '').trim().toUpperCase();
+  if (!chipId) return;
+
+  let linkedTag = null;
+  try {
+    linkedTag = await db.findTagByChipId(chipId);
+  } catch {
+    linkedTag = null;
+  }
+
+  const occupied = Boolean(hasNdefData || linkedTag);
+  scannedChipState = { id: chipId, hasData: occupied, linkedTag };
+
+  if (occupied) {
+    const info = linkedTag
+      ? `Tag vinculada a "/${linkedTag.slug}" (${linkedTag.nome_popular}).`
+      : 'O chip NFC já contém dados gravados.';
+    setNfcLedStatus(
+      'red',
+      '🔴 TAG OCUPADA — Necessário fazer RESET',
+      `${info} Clique em "Resetar Tag" antes de cadastrar novos dados.`,
+      chipId
+    );
+    showToast('Tag NFC ocupada (luz vermelha). Faça o Reset para reutilizar.');
+  } else {
+    setNfcLedStatus(
+      'green',
+      '🟢 TAG LIVRE — Pronta para cadastro!',
+      `Chip ${chipId} vazio e disponível. Preencha os dados e salve.`,
+      chipId
+    );
+    showToast('Tag NFC livre (luz verde)!');
+  }
+}
+
+// Callback global chamado pelo APK Android nativo (MainActivity.kt)
+window.__onAndroidNfcScanned = (chipId, hasData) => {
+  processScannedNfcChip(chipId, Boolean(hasData));
+};
+
+window.__onAndroidNfcResult = (ok, msg) => {
+  showToast(msg || (ok ? 'Operação NFC concluída!' : 'Falha na operação NFC.'));
+};
+
+$('#btn-scan-nfc').addEventListener('click', async () => {
+  // 1. Ponte nativa do APK Android
+  if (window.ToAkiAndroidNFC && typeof window.ToAkiAndroidNFC.startScan === 'function') {
+    setNfcLedStatus('idle', '📡 Aproxime a tag NFC do celular...', 'Aguardando leitura do chip NFC pelo aplicativo Android.');
+    window.ToAkiAndroidNFC.startScan();
+    return;
+  }
+
+  // 2. Web NFC API (Chrome Android HTTPS)
+  if ('NDEFReader' in window) {
+    try {
+      setNfcLedStatus('idle', '📡 Aproxime a tag NFC do celular...', 'Leitor Web NFC ativo. Encoste o chaveiro na traseira do celular.');
+      const ndef = new window.NDEFReader();
+      await ndef.scan();
+      ndef.onreading = (event) => {
+        const serial = event.serialNumber || `NFC-${Date.now()}`;
+        const records = event.message?.records || [];
+        const hasData = records.some((r) => r.recordType && r.recordType !== 'empty');
+        processScannedNfcChip(serial, hasData);
+      };
+      ndef.onreadingerror = () => {
+        showToast('Erro ao ler a tag NFC. Aproxime novamente.');
+      };
+    } catch (err) {
+      showToast('Não foi possível ativar o leitor NFC: ' + (err.message || err));
+    }
+    return;
+  }
+
+  showToast('Leitor NFC disponível no APK Android ou Chrome no celular Android.');
+});
+
+// Modal de Aviso Duplo de Exclusão / Reset da Tag
+function openResetModal() {
+  resetStep = 1;
+  $('#reset-modal-title').textContent = '⚠️ Aviso 1/2 — Resetar Tag NFC';
+  $('#reset-modal-msg').textContent = `Atenção! O chip "${scannedChipState.id}" possui dados gravados${scannedChipState.linkedTag ? ` (tag /${scannedChipState.linkedTag.slug})` : ''}. Resetar vai APAGAR todos os dados vinculados. Deseja continuar?`;
+  $('#btn-confirm-reset').textContent = 'Sim, continuar (1/2)';
+  $('#reset-modal').classList.remove('hidden');
+}
+
+function closeResetModal() {
+  resetStep = 0;
+  $('#reset-modal').classList.add('hidden');
+}
+
+$('#btn-reset-nfc').addEventListener('click', openResetModal);
+$('#btn-close-reset').addEventListener('click', closeResetModal);
+$('#btn-cancel-reset').addEventListener('click', closeResetModal);
+
+$('#btn-confirm-reset').addEventListener('click', async () => {
+  if (resetStep === 1) {
+    resetStep = 2;
+    $('#reset-modal-title').textContent = '🚨 CONFIRMAÇÃO FINAL (2/2) — Exclusão Irreversível';
+    $('#reset-modal-msg').textContent = `Último aviso! Confirma apagar definitivamente os dados do chip "${scannedChipState.id}" e liberar a tag NFC para novo cadastro?`;
+    $('#btn-confirm-reset').textContent = 'CONFIRMAR RESET DEFINITIVO (2/2)';
+    return;
+  }
+
+  const btn = $('#btn-confirm-reset');
+  btn.disabled = true;
+  btn.textContent = 'Resetando...';
+
+  try {
+    // 1. Limpa no banco de dados (se vinculada)
+    if (scannedChipState.id) {
+      await db.resetTagByChipId(scannedChipState.id);
+    }
+
+    // 2. Limpa a tag NFC física (APK Android ou Web NFC)
+    if (window.ToAkiAndroidNFC && typeof window.ToAkiAndroidNFC.resetTag === 'function') {
+      window.ToAkiAndroidNFC.resetTag();
+    } else if ('NDEFReader' in window) {
+      try {
+        const ndef = new window.NDEFReader();
+        await ndef.write({ records: [{ recordType: 'empty' }] });
+      } catch {
+        // Se o chip não estiver encostado no momento, o banco já foi zerado
+      }
+    }
+
+    scannedChipState = { id: scannedChipState.id, hasData: false, linkedTag: null };
+    setNfcLedStatus(
+      'green',
+      '🟢 TAG RESETADA E LIVRE!',
+      `Chip ${scannedChipState.id} limpo com sucesso. Pronto para novo cadastro.`,
+      scannedChipState.id
+    );
+    await refreshTags();
+    showToast('Tag NFC resetada com sucesso! Luz verde liberada.');
+    closeResetModal();
+  } catch (err) {
+    showToast('Erro ao resetar tag: ' + (err.message || err));
+  } finally {
+    btn.disabled = false;
   }
 });
 
@@ -413,6 +593,11 @@ function collectSocialRows() {
 
 $('#create-tag-form').addEventListener('submit', async (e) => {
   e.preventDefault();
+  if (scannedChipState.hasData) {
+    showToast('🔴 Tag NFC ocupada! Faça o Reset da tag antes de gravar um novo cadastro.');
+    openResetModal();
+    return;
+  }
   const btn = $('#btn-c-submit');
   btn.disabled = true;
   btn.textContent = 'Salvando...';
@@ -426,6 +611,7 @@ $('#create-tag-form').addEventListener('submit', async (e) => {
 
     const created = await db.createTag({
       slug,
+      nfc_chip_id: $('#c-nfc-id').value.trim() || null,
       categoria: $('#c-categoria').value,
       foto_url: fotoUrl,
       nome: $('#c-nome').value,
@@ -452,6 +638,9 @@ $('#create-tag-form').addEventListener('submit', async (e) => {
     $('#c-photo-preview').textContent = '📷';
     pendingPhoto = { dataUrl: '', blob: null };
     slugManuallyEdited = false;
+    scannedChipState = { id: '', hasData: false, linkedTag: null };
+    $('#c-nfc-id').value = '';
+    setNfcLedStatus('idle', 'Aguardando leitura da tag NFC', 'Aproxime a tag NFC para verificar se está livre (verde) ou ocupada (vermelho).');
 
     await refreshTags();
     showToast(`Tag "/${created.slug}" criada com sucesso!`);
@@ -495,8 +684,13 @@ $('#btn-copy-nfc').addEventListener('click', async () => {
 
 $('#btn-write-nfc').addEventListener('click', async () => {
   const statusEl = $('#nfc-write-status');
+  if (window.ToAkiAndroidNFC && typeof window.ToAkiAndroidNFC.writeUrl === 'function') {
+    statusEl.textContent = '📡 Aproxime a tag NFC do celular agora para gravar...';
+    window.ToAkiAndroidNFC.writeUrl(currentModalUrl);
+    return;
+  }
   if (!('NDEFReader' in window)) {
-    statusEl.textContent = 'Web NFC disponível no Chrome para Android (HTTPS). No computador, copie o link acima e use um gravador NFC ou o app NFC Tools.';
+    statusEl.textContent = 'Disponível no APK Android ou Chrome Android (HTTPS). No PC, copie o link acima.';
     return;
   }
   try {

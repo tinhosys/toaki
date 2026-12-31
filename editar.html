@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=1.007" />
+  <link rel="stylesheet" href="css/styles.css?v=1.008" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
@@ -60,6 +60,14 @@
           </div>
 
           <div class="field col-6">
+            <label for="e-nfc-id">ID do Chip NFC (Não Editável)</label>
+            <div style="display:flex;gap:8px;">
+              <input type="text" id="e-nfc-id" class="nfc-id-readonly" readonly placeholder="Nenhum chip vinculado" />
+              <button type="button" class="btn btn-danger-soft btn-sm hidden" id="btn-e-reset-chip">🗑️ Resetar</button>
+            </div>
+          </div>
+
+          <div class="field col-6">
             <label for="e-categoria">Tipo de Uso (Chaveiro 3D)</label>
             <select id="e-categoria">
               <option value="chaveiro">🔑 Chaveiro / Objeto</option>
@@ -75,8 +83,10 @@
             <div class="photo-uploader">
               <div class="photo-preview" id="e-photo-preview">📷</div>
               <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                <input type="file" id="e-foto-camera" accept="image/*" capture="environment" class="hidden" />
                 <input type="file" id="e-foto-file" accept="image/*" class="hidden" />
-                <button type="button" class="btn btn-secondary btn-sm" id="btn-e-photo">Alterar Foto</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btn-e-camera">📷 Câmera</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-e-photo">🖼️ Galeria</button>
                 <button type="button" class="btn btn-danger-soft btn-sm" id="btn-e-remove-photo">Remover Foto</button>
               </div>
             </div>
@@ -229,6 +239,6 @@
 
   <div id="toast" class="toast"></div>
 
-  <script type="module" src="js/editar.js?v=1.007"></script>
+  <script type="module" src="js/editar.js?v=1.008"></script>
 </body>
 </html>

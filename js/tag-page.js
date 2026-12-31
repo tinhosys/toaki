@@ -1,5 +1,5 @@
-import { CONFIG } from './config.js?v=1.007';
-import { db } from './db.js?v=1.007';
+import { CONFIG } from './config.js?v=1.008';
+import { db } from './db.js?v=1.008';
 import {
   CATEGORIES,
   SOCIAL_PLATFORMS,
@@ -11,7 +11,7 @@ import {
   formatPhoneBR,
   normalizeSlug,
   sanitizeUrl,
-} from './security.js?v=1.007';
+} from './security.js?v=1.008';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -48,6 +48,16 @@ async function init() {
     $('#nfc-loading').classList.add('hidden');
     $('#nfc-not-found').classList.remove('hidden');
     return;
+  }
+
+  // Deixa o endereço limpo na barra do navegador (ex: toaki.net.br/dede)
+  const host = window.location.hostname;
+  if ((host === 'toaki.net.br' || host === 'www.toaki.net.br') && window.location.pathname.endsWith('tag.html')) {
+    try {
+      window.history.replaceState({}, '', '/' + slug);
+    } catch {
+      // ignora se não suportado
+    }
   }
 
   try {
