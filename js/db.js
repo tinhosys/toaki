@@ -5,8 +5,8 @@
  * - Modo Supabase (Produção): Supabase Auth + Tabela `tags` com RLS + RPC `get_public_tag`
  * - Modo Demo Local (Fallback): localStorage com 3 tags de exemplo prontas para testar
  */
-import { CONFIG, isSupabaseConfigured } from './config.js?v=1.008';
-import { isValidSlug, normalizeSlug, sanitizeUrl, sha256Hex } from './security.js?v=1.008';
+import { CONFIG, isSupabaseConfigured } from './config.js?v=1.009';
+import { isValidSlug, normalizeSlug, sanitizeUrl, sha256Hex } from './security.js?v=1.009';
 
 const DEMO_STORAGE_KEY = 'toaki_tags_v1';
 const DEMO_SESSION_KEY = 'toaki_demo_session_v1';
@@ -169,6 +169,7 @@ function prepareTagPayload(data) {
   return {
     slug,
     nfc_chip_id: rawChipId || null,
+    tag_password_hash: String(data.tag_password_hash || '').trim().slice(0, 128),
     categoria: ['chaveiro', 'pet', 'crianca', 'pessoa', 'objeto'].includes(data.categoria)
       ? data.categoria
       : 'chaveiro',
@@ -553,6 +554,20 @@ export const db = {
       return data;
     }
     return loadDemoTags().find((t) => (t.nfc_chip_id || '').toUpperCase() === clean) || null;
+  },
+
+  async verifyTagPassword(tag, plainPassword) {
+    if (!tag || !tag.tag_password_hash) return true;
+    const entered = String(plainPassword || '').trim();
+    if (!entered) return false;
+    const hash = await sha256Hex(entered);
+    return hash === tag.tag_password_hash;
+  },
+
+  async hashTagPassword(plainPassword) {
+    const clean = String(plainPassword || '').trim();
+    if (!clean) return '';
+    return await sha256Hex(clean);
   },
 
   async resetTagByChipId(chipId) {

@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=1.008" />
+  <link rel="stylesheet" href="css/styles.css?v=1.009" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
@@ -38,6 +38,28 @@
       <h2>Tag não encontrada</h2>
       <p style="color:var(--text-muted);">Verifique o link ou selecione uma tag no painel principal.</p>
       <a href="index.html" class="btn btn-primary">Ir para o Painel</a>
+    </div>
+
+    <!-- Desbloqueio por Senha da Tag antes de editar -->
+    <div id="edit-lock-screen" class="panel hidden" style="max-width:420px;margin:24px auto;text-align:center;padding:32px 24px;">
+      <div style="font-size:2.4rem;margin-bottom:8px;">🔒</div>
+      <h2 style="margin:0 0 6px;">Tag Protegida por Senha</h2>
+      <p style="margin:0 0 18px;font-size:0.9rem;color:var(--text-muted);">
+        Informe a senha cadastrada na tag <strong id="lock-tag-slug"></strong> para abrir e editar.
+      </p>
+      <form id="unlock-tag-form" class="form-grid" autocomplete="off">
+        <div class="field col-12" style="text-align:left;">
+          <label for="unlock-tag-pass">Senha da Tag</label>
+          <div class="password-wrap">
+            <input type="password" id="unlock-tag-pass" required placeholder="Digite a senha da tag" />
+            <button type="button" class="btn-eye" data-toggle-pass="unlock-tag-pass" aria-label="Mostrar senha">👁️</button>
+          </div>
+        </div>
+        <div class="col-12">
+          <button type="submit" class="btn btn-primary btn-block">🔓 Desbloquear Edição</button>
+        </div>
+        <div id="unlock-error" class="col-12 hidden" style="color:#b91c1c;font-size:0.85rem;font-weight:600;"></div>
+      </form>
     </div>
 
     <div id="edit-workspace" class="edit-layout hidden">
@@ -172,7 +194,22 @@
             </button>
           </div>
 
-          <div class="section-divider">🛡️ Segurança, Privacidade e Modo Perdido</div>
+          <div class="section-divider">🛡️ Segurança, Senha da Tag, Privacidade e Modo Perdido</div>
+
+          <div class="field col-6">
+            <label for="e-new-tag-pass">Nova Senha da Tag (opcional)</label>
+            <div class="password-wrap">
+              <input type="password" id="e-new-tag-pass" minlength="4" placeholder="Deixe vazio para manter a atual" autocomplete="new-password" />
+              <button type="button" class="btn-eye" data-toggle-pass="e-new-tag-pass" aria-label="Mostrar senha">👁️</button>
+            </div>
+          </div>
+          <div class="field col-6">
+            <label for="e-new-tag-pass-confirm">Confirmar Nova Senha da Tag</label>
+            <div class="password-wrap">
+              <input type="password" id="e-new-tag-pass-confirm" minlength="4" placeholder="Repita a nova senha" autocomplete="new-password" />
+              <button type="button" class="btn-eye" data-toggle-pass="e-new-tag-pass-confirm" aria-label="Mostrar senha">👁️</button>
+            </div>
+          </div>
 
           <div class="col-6">
             <label class="toggle-row">
@@ -239,6 +276,6 @@
 
   <div id="toast" class="toast"></div>
 
-  <script type="module" src="js/editar.js?v=1.008"></script>
+  <script type="module" src="js/editar.js?v=1.009"></script>
 </body>
 </html>

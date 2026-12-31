@@ -1,5 +1,5 @@
-import { CONFIG } from './config.js?v=1.008';
-import { auth, db } from './db.js?v=1.008';
+import { CONFIG } from './config.js?v=1.009';
+import { auth, db } from './db.js?v=1.009';
 import {
   CATEGORIES,
   SOCIAL_PLATFORMS,
@@ -8,8 +8,8 @@ import {
   escapeHtml,
   formatPhoneBR,
   normalizeSlug,
-} from './security.js?v=1.008';
-import { downloadStaticTagHtml } from './static-export.js?v=1.008';
+} from './security.js?v=1.009';
+import { downloadStaticTagHtml } from './static-export.js?v=1.009';
 
 // Estado em memória
 let allTags = [];
@@ -495,17 +495,21 @@ $('#btn-scan-nfc').addEventListener('click', async () => {
   showToast('Leitor NFC disponível no APK Android ou Chrome no celular Android.');
 });
 
-// Modal de Aviso Duplo de Exclusão / Reset da Tag
+// Modal de Aviso Duplo de Exclusão / Reset da Tag (com Senha da Tag)
 function openResetModal() {
   resetStep = 1;
   $('#reset-modal-title').textContent = '⚠️ Aviso 1/2 — Resetar Tag NFC';
   $('#reset-modal-msg').textContent = `Atenção! O chip "${scannedChipState.id}" possui dados gravados${scannedChipState.linkedTag ? ` (tag /${scannedChipState.linkedTag.slug})` : ''}. Resetar vai APAGAR todos os dados vinculados. Deseja continuar?`;
+  $('#reset-pass-group').classList.add('hidden');
+  $('#reset-tag-pass').value = '';
   $('#btn-confirm-reset').textContent = 'Sim, continuar (1/2)';
   $('#reset-modal').classList.remove('hidden');
 }
 
 function closeResetModal() {
   resetStep = 0;
+  $('#reset-tag-pass').value = '';
+  $('#reset-pass-group').classList.add('hidden');
   $('#reset-modal').classList.add('hidden');
 }
 
@@ -514,12 +518,27 @@ $('#btn-close-reset').addEventListener('click', closeResetModal);
 $('#btn-cancel-reset').addEventListener('click', closeResetModal);
 
 $('#btn-confirm-reset').addEventListener('click', async () => {
+  const needsTagPass = Boolean(scannedChipState.linkedTag?.tag_password_hash);
+
   if (resetStep === 1) {
     resetStep = 2;
     $('#reset-modal-title').textContent = '🚨 CONFIRMAÇÃO FINAL (2/2) — Exclusão Irreversível';
     $('#reset-modal-msg').textContent = `Último aviso! Confirma apagar definitivamente os dados do chip "${scannedChipState.id}" e liberar a tag NFC para novo cadastro?`;
+    if (needsTagPass) {
+      $('#reset-pass-group').classList.remove('hidden');
+      $('#reset-tag-pass').focus();
+    }
     $('#btn-confirm-reset').textContent = 'CONFIRMAR RESET DEFINITIVO (2/2)';
     return;
+  }
+
+  if (needsTagPass) {
+    const okPass = await db.verifyTagPassword(scannedChipState.linkedTag, $('#reset-tag-pass').value);
+    if (!okPass) {
+      showToast('🔒 Senha da tag incorreta! Reset bloqueado.');
+      $('#reset-tag-pass').focus();
+      return;
+    }
   }
 
   const btn = $('#btn-confirm-reset');
@@ -598,12 +617,27 @@ $('#create-tag-form').addEventListener('submit', async (e) => {
     openResetModal();
     return;
   }
+
+  const tagPass = ($('#c-tag-pass').value || '').trim();
+  const tagPassConfirm = ($('#c-tag-pass-confirm').value || '').trim();
+  if (tagPass.length < 4) {
+    showToast('Defina uma Senha da Tag com pelo menos 4 caracteres.');
+    $('#c-tag-pass').focus();
+    return;
+  }
+  if (tagPass !== tagPassConfirm) {
+    showToast('A Senha da Tag e a Confirmação não conferem.');
+    $('#c-tag-pass-confirm').focus();
+    return;
+  }
+
   const btn = $('#btn-c-submit');
   btn.disabled = true;
   btn.textContent = 'Salvando...';
 
   try {
     const slug = normalizeSlug($('#c-slug').value);
+    const tagPasswordHash = await db.hashTagPassword(tagPass);
     let fotoUrl = '';
     if (pendingPhoto.dataUrl) {
       fotoUrl = await db.uploadPhoto(slug, pendingPhoto.blob, pendingPhoto.dataUrl);
@@ -612,6 +646,7 @@ $('#create-tag-form').addEventListener('submit', async (e) => {
     const created = await db.createTag({
       slug,
       nfc_chip_id: $('#c-nfc-id').value.trim() || null,
+      tag_password_hash: tagPasswordHash,
       categoria: $('#c-categoria').value,
       foto_url: fotoUrl,
       nome: $('#c-nome').value,

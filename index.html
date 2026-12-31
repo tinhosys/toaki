@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=1.008" />
+  <link rel="stylesheet" href="css/styles.css?v=1.009" />
   <!-- Supabase JS v2 (carregado para modo produção) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -47,7 +47,7 @@
         <div id="login-error" class="col-12 hidden" style="color:#b91c1c;font-size:0.85rem;font-weight:600;text-align:center;"></div>
       </form>
       <div class="auth-footer-bar">
-        <span class="footer-version" style="margin:0;" data-app-version>Versão 1.008</span>
+        <span class="footer-version" style="margin:0;" data-app-version>Versão 1.009</span>
         <button type="button" class="btn btn-secondary btn-sm" id="btn-temp-enter" style="font-size:0.75rem;padding:5px 12px;">Entrar</button>
       </div>
     </div>
@@ -242,8 +242,23 @@
             </button>
           </div>
 
-          <!-- Privacidade -->
-          <div class="section-divider">🔒 Privacidade na Página Pública</div>
+          <!-- Privacidade e Senha da Tag -->
+          <div class="section-divider">🔒 Segurança, Senha da Tag e Privacidade</div>
+          <div class="field col-6">
+            <label for="c-tag-pass">Senha da Tag (para editar ou resetar) *</label>
+            <div class="password-wrap">
+              <input type="password" id="c-tag-pass" required minlength="4" placeholder="Mínimo 4 caracteres" autocomplete="new-password" />
+              <button type="button" class="btn-eye" data-toggle-pass="c-tag-pass" aria-label="Mostrar senha">👁️</button>
+            </div>
+            <span class="field-hint">Protege esta tag contra edição ou reset por terceiros.</span>
+          </div>
+          <div class="field col-6">
+            <label for="c-tag-pass-confirm">Confirmar Senha da Tag *</label>
+            <div class="password-wrap">
+              <input type="password" id="c-tag-pass-confirm" required minlength="4" placeholder="Repita a senha da tag" autocomplete="new-password" />
+              <button type="button" class="btn-eye" data-toggle-pass="c-tag-pass-confirm" aria-label="Mostrar confirmação">👁️</button>
+            </div>
+          </div>
           <div class="col-6">
             <label class="toggle-row">
               <div>
@@ -378,7 +393,14 @@
         <h3 style="margin:0;font-size:1.1rem;color:#b91c1c;" id="reset-modal-title">⚠️ Aviso 1/2 — Resetar Tag NFC</h3>
         <button type="button" class="btn btn-secondary btn-sm" id="btn-close-reset">✕</button>
       </div>
-      <p id="reset-modal-msg" style="font-size:0.9rem;color:#334155;margin:0 0 16px;"></p>
+      <p id="reset-modal-msg" style="font-size:0.9rem;color:#334155;margin:0 0 14px;"></p>
+      <div id="reset-pass-group" class="field hidden" style="margin-bottom:16px;">
+        <label for="reset-tag-pass">Digite a Senha da Tag para autorizar o Reset *</label>
+        <div class="password-wrap">
+          <input type="password" id="reset-tag-pass" placeholder="Senha cadastrada nesta tag" autocomplete="off" />
+          <button type="button" class="btn-eye" data-toggle-pass="reset-tag-pass" aria-label="Mostrar senha">👁️</button>
+        </div>
+      </div>
       <div style="display:flex;justify-content:flex-end;gap:10px;">
         <button type="button" class="btn btn-secondary" id="btn-cancel-reset">Cancelar</button>
         <button type="button" class="btn btn-danger" id="btn-confirm-reset">Continuar (1/2)</button>
@@ -388,6 +410,6 @@
 
   <div id="toast" class="toast"></div>
 
-  <script type="module" src="js/admin.js?v=1.008"></script>
+  <script type="module" src="js/admin.js?v=1.009"></script>
 </body>
 </html>

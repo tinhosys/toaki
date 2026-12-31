@@ -1,5 +1,5 @@
-import { CONFIG } from './config.js?v=1.008';
-import { auth, db } from './db.js?v=1.008';
+import { CONFIG } from './config.js?v=1.009';
+import { auth, db } from './db.js?v=1.009';
 import {
   CATEGORIES,
   SOCIAL_PLATFORMS,
@@ -9,8 +9,8 @@ import {
   formatPhoneBR,
   maskPhoneInputValue,
   normalizeSlug,
-} from './security.js?v=1.008';
-import { downloadStaticTagHtml } from './static-export.js?v=1.008';
+} from './security.js?v=1.009';
+import { downloadStaticTagHtml } from './static-export.js?v=1.009';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -58,8 +58,17 @@ async function init() {
     }
 
     currentTag = tag;
-    populateForm(tag);
-    $('#edit-workspace').classList.remove('hidden');
+    $('#header-slug').textContent = '/' + tag.slug;
+
+    // Se a tag tem senha cadastrada, exige a senha antes de abrir os campos
+    if (tag.tag_password_hash) {
+      $('#lock-tag-slug').textContent = '/' + tag.slug;
+      $('#edit-lock-screen').classList.remove('hidden');
+      $('#unlock-tag-pass').focus();
+    } else {
+      populateForm(tag);
+      $('#edit-workspace').classList.remove('hidden');
+    }
   } catch (err) {
     $('#edit-loading').textContent = 'Erro ao carregar tag: ' + err.message;
   }
@@ -160,6 +169,7 @@ function collectFormState() {
   return {
     slug: currentTag.slug,
     nfc_chip_id: currentTag.nfc_chip_id || null,
+    tag_password_hash: currentTag.tag_password_hash || '',
     categoria: $('#e-categoria').value,
     foto_url: fotoUrl,
     nome: $('#e-nome').value,
@@ -277,19 +287,65 @@ $('#btn-e-remove-photo').addEventListener('click', () => {
   updateLivePreview();
 });
 
+// Botões "olho" para mostrar/ocultar senha na edição
+document.querySelectorAll('[data-toggle-pass]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const input = document.getElementById(btn.dataset.togglePass);
+    if (!input) return;
+    const isPass = input.type === 'password';
+    input.type = isPass ? 'text' : 'password';
+    btn.textContent = isPass ? '🙈' : '👁️';
+  });
+});
+
+// Desbloqueio da edição com Senha da Tag
+$('#unlock-tag-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const errEl = $('#unlock-error');
+  errEl.classList.add('hidden');
+  const ok = await db.verifyTagPassword(currentTag, $('#unlock-tag-pass').value);
+  if (!ok) {
+    errEl.textContent = 'Senha da tag incorreta.';
+    errEl.classList.remove('hidden');
+    return;
+  }
+  $('#edit-lock-screen').classList.add('hidden');
+  populateForm(currentTag);
+  $('#edit-workspace').classList.remove('hidden');
+});
+
 // Salvar
 $('#edit-tag-form').addEventListener('submit', async (e) => {
   e.preventDefault();
+
+  const newPass = ($('#e-new-tag-pass').value || '').trim();
+  const newPassConfirm = ($('#e-new-tag-pass-confirm').value || '').trim();
+  if (newPass || newPassConfirm) {
+    if (newPass.length < 4) {
+      showToast('A nova senha da tag deve ter no mínimo 4 caracteres.');
+      return;
+    }
+    if (newPass !== newPassConfirm) {
+      showToast('A nova senha da tag e a confirmação não conferem.');
+      return;
+    }
+  }
+
   const btn = $('#btn-e-save');
   btn.disabled = true;
   btn.textContent = 'Salvando...';
 
   try {
     const state = collectFormState();
+    if (newPass) {
+      state.tag_password_hash = await db.hashTagPassword(newPass);
+    }
     if (pendingPhoto.dataUrl && !pendingPhoto.removed) {
       state.foto_url = await db.uploadPhoto(currentTag.slug, pendingPhoto.blob, pendingPhoto.dataUrl);
     }
     currentTag = await db.updateTag(currentTag.slug, state);
+    $('#e-new-tag-pass').value = '';
+    $('#e-new-tag-pass-confirm').value = '';
     pendingPhoto = { dataUrl: null, blob: null, removed: false };
     showToast('Alterações salvas com sucesso!');
   } catch (err) {
