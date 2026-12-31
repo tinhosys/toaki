@@ -30,9 +30,10 @@ function resolveSlugFromUrl() {
   const querySlug = params.get('slug');
   if (querySlug) return normalizeSlug(querySlug);
 
-  const path = window.location.pathname.replace(/^\/+|\/+$/g, '');
-  if (path && !path.endsWith('.html') && !path.includes('/')) {
-    return normalizeSlug(path);
+  const parts = window.location.pathname.split('/').filter(Boolean);
+  const filtered = parts[0]?.toLowerCase() === 'toaki' ? parts.slice(1) : parts;
+  if (filtered.length === 1 && !filtered[0].endsWith('.html')) {
+    return normalizeSlug(filtered[0]);
   }
   return '';
 }

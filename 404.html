@@ -5,13 +5,24 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Redirecionando... • TôAki NFC</title>
   <script>
-    // Suporte a URLs limpas (toaki.net.br/nomeabc) no GitHub Pages
+    // Suporte a URLs limpas tanto no GitHub Pages (/toaki/nomeabc)
+    // quanto em domínio próprio (toaki.net.br/nomeabc)
     (function () {
-      var path = window.location.pathname.replace(/^\/+|\/+$/g, '');
-      if (path && !path.includes('/') && !path.endsWith('.html')) {
-        window.location.replace('/tag.html?slug=' + encodeURIComponent(path));
+      var parts = window.location.pathname.split('/').filter(Boolean);
+      var base = '';
+      var slug = '';
+
+      if (parts.length >= 2 && parts[0].toLowerCase() === 'toaki') {
+        base = '/' + parts[0];
+        slug = parts[1];
+      } else if (parts.length === 1 && parts[0].toLowerCase() !== 'toaki') {
+        slug = parts[0];
+      }
+
+      if (slug && !slug.endsWith('.html')) {
+        window.location.replace(base + '/tag.html?slug=' + encodeURIComponent(slug));
       } else {
-        window.location.replace('/tag.html');
+        window.location.replace(base + '/index.html');
       }
     })();
   </script>
