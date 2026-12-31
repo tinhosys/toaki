@@ -118,25 +118,27 @@ export function attachPhoneMask(inputEl) {
 }
 
 /**
- * Monta link seguro para WhatsApp (https://wa.me/55...)
+ * Monta link seguro para WhatsApp (https://wa.me/{ddi}{numero})
  */
-export function buildWhatsAppUrl(phone, message = '') {
+export function buildWhatsAppUrl(phone, message = '', ddi = '55') {
   let digits = onlyDigits(phone);
   if (!digits) return '';
-  if (digits.length === 10 || digits.length === 11) {
-    digits = '55' + digits;
+  const cleanDdi = onlyDigits(ddi) || '55';
+  if (!digits.startsWith(cleanDdi) && digits.length <= 11) {
+    digits = cleanDdi + digits;
   }
   const base = `https://wa.me/${digits}`;
   return message ? `${base}?text=${encodeURIComponent(message)}` : base;
 }
 
 /**
- * Monta link seguro para ligação telefônica (tel:...)
+ * Monta link seguro para ligação telefônica (tel:+{ddi}{numero})
  */
-export function buildTelUrl(phone) {
+export function buildTelUrl(phone, ddi = '55') {
   const digits = onlyDigits(phone);
   if (!digits) return '';
-  return `tel:${digits.length <= 11 ? '+55' + digits : '+' + digits}`;
+  const cleanDdi = onlyDigits(ddi) || '55';
+  return `tel:+${digits.length <= 11 && !digits.startsWith(cleanDdi) ? cleanDdi + digits : digits}`;
 }
 
 /**
@@ -227,6 +229,85 @@ export const SOCIAL_PLATFORMS = [
   { id: 'site', label: 'Site / Portfólio', color: '#6366F1', icon: '🌐', placeholder: 'https://seusite.com.br' },
   { id: 'pix', label: 'Outro Link', color: '#0D9488', icon: '🔗', placeholder: 'https://...' },
 ];
+
+export const EMERGENCY_RELATIONS = [
+  'Pai',
+  'Mãe',
+  'Filho(a)',
+  'Marido',
+  'Esposa',
+  'Namorado(a)',
+  'Irmão(ã)',
+  'Avô(ó)',
+  'Tio(a)',
+  'Chefe',
+  'Amigo(a)',
+  'Tutor(a)',
+  'Vizinho(a)',
+  'Outro',
+];
+
+export const FALLBACK_COUNTRIES = [
+  { code: 'BR', name: 'Brasil', ddi: '55', flag: '🇧🇷' },
+  { code: 'PT', name: 'Portugal', ddi: '351', flag: '🇵🇹' },
+  { code: 'US', name: 'Estados Unidos', ddi: '1', flag: '🇺🇸' },
+  { code: 'AR', name: 'Argentina', ddi: '54', flag: '🇦🇷' },
+  { code: 'PY', name: 'Paraguai', ddi: '595', flag: '🇵🇾' },
+  { code: 'UY', name: 'Uruguai', ddi: '598', flag: '🇺🇾' },
+  { code: 'BO', name: 'Bolívia', ddi: '591', flag: '🇧🇴' },
+  { code: 'CL', name: 'Chile', ddi: '56', flag: '🇨🇱' },
+  { code: 'CO', name: 'Colômbia', ddi: '57', flag: '🇨🇴' },
+  { code: 'PE', name: 'Peru', ddi: '51', flag: '🇵🇪' },
+  { code: 'MX', name: 'México', ddi: '52', flag: '🇲🇽' },
+  { code: 'ES', name: 'Espanha', ddi: '34', flag: '🇪🇸' },
+  { code: 'IT', name: 'Itália', ddi: '39', flag: '🇮🇹' },
+  { code: 'FR', name: 'França', ddi: '33', flag: '🇫🇷' },
+  { code: 'DE', name: 'Alemanha', ddi: '49', flag: '🇩🇪' },
+  { code: 'GB', name: 'Reino Unido', ddi: '44', flag: '🇬🇧' },
+  { code: 'CA', name: 'Canadá', ddi: '1', flag: '🇨🇦' },
+  { code: 'JP', name: 'Japão', ddi: '81', flag: '🇯🇵' },
+];
+
+let cachedCountries = null;
+
+/**
+ * Busca lista completa de países + DDI via API pública RestCountries (com fallback instantâneo)
+ */
+export async function fetchCountriesWithDdi() {
+  if (cachedCountries) return cachedCountries;
+  try {
+    const res = await fetch('https://restcountries.com/v3.1/all?fields=name,cca2,idd,flag');
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    const list = data
+      .map((c) => {
+        const root = (c.idd?.root || '').replace('+', '');
+        const suffix = Array.isArray(c.idd?.suffixes) && c.idd.suffixes.length === 1 ? c.idd.suffixes[0] : '';
+        const ddi = onlyDigits(root + suffix);
+        return {
+          code: String(c.cca2 || '').toUpperCase(),
+          name: c.name?.common || c.cca2,
+          ddi,
+          flag: c.flag || '',
+        };
+      })
+      .filter((c) => c.code && c.ddi)
+      .sort((a, b) => (a.code === 'BR' ? -1 : b.code === 'BR' ? 1 : a.name.localeCompare(b.name)));
+    if (list.length > 20) {
+      cachedCountries = list;
+      return list;
+    }
+  } catch {
+    // usa fallback local instantâneo
+  }
+  cachedCountries = FALLBACK_COUNTRIES;
+  return cachedCountries;
+}
+
+export function getFlagImageUrl(countryCode) {
+  const code = String(countryCode || 'BR').toLowerCase();
+  return `https://flagcdn.com/24x18/${code}.png`;
+}
 
 export const CATEGORIES = {
   chaveiro: { label: 'Chaveiro / Objeto', badge: '🔑 Chaveiro NFC', gradient: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #ec4899 100%)' },

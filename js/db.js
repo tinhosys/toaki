@@ -5,8 +5,8 @@
  * - Modo Supabase (Produção): Supabase Auth + Tabela `tags` com RLS + RPC `get_public_tag`
  * - Modo Demo Local (Fallback): localStorage com 3 tags de exemplo prontas para testar
  */
-import { CONFIG, isSupabaseConfigured } from './config.js?v=1.010';
-import { isValidSlug, normalizeSlug, sanitizeUrl, sha256Hex } from './security.js?v=1.010';
+import { CONFIG, isSupabaseConfigured } from './config.js?v=1.013';
+import { isValidSlug, normalizeSlug, sanitizeUrl, sha256Hex } from './security.js?v=1.013';
 
 const DEMO_STORAGE_KEY = 'toaki_tags_v1';
 const DEMO_SESSION_KEY = 'toaki_demo_session_v1';
@@ -166,6 +166,42 @@ function prepareTagPayload(data) {
 
   const rawChipId = String(data.nfc_chip_id || '').trim().toUpperCase().slice(0, 64);
 
+  const telefones = Array.isArray(data.telefones)
+    ? data.telefones
+        .map((t) => String(t || '').trim().slice(0, 30))
+        .filter(Boolean)
+        .slice(0, 3)
+    : [];
+  const mainPhone = telefones[0] || String(data.telefone || '').trim().slice(0, 30);
+
+  const contatosEmergencia = Array.isArray(data.contatos_emergencia)
+    ? data.contatos_emergencia
+        .map((c) => ({
+          nome: String(c.nome || '').trim().slice(0, 100),
+          relacao: String(c.relacao || '').trim().slice(0, 50),
+          telefone: String(c.telefone || '').trim().slice(0, 30),
+        }))
+        .filter((c) => c.nome || c.telefone)
+        .slice(0, 3)
+    : [];
+  const firstEmg = contatosEmergencia[0] || {
+    nome: String(data.contato_emergencia_nome || '').trim().slice(0, 100),
+    relacao: '',
+    telefone: String(data.contato_emergencia_telefone || '').trim().slice(0, 30),
+  };
+
+  const mostrarCampos = {
+    nome: data.mostrar_campos?.nome !== false,
+    nome_popular: data.mostrar_campos?.nome_popular !== false,
+    categoria: data.mostrar_campos?.categoria !== false,
+    email: data.mostrar_campos?.email !== false && data.mostrar_email !== false,
+    profissao: data.mostrar_campos?.profissao !== false,
+    cidade: data.mostrar_campos?.cidade !== false,
+    uf: data.mostrar_campos?.uf !== false,
+    tipagem_sanguinea: data.mostrar_campos?.tipagem_sanguinea !== false,
+    endereco: data.mostrar_campos?.endereco !== false && data.mostrar_endereco !== false,
+  };
+
   return {
     slug,
     nfc_chip_id: rawChipId || null,
@@ -176,20 +212,28 @@ function prepareTagPayload(data) {
     foto_url: sanitizeUrl(data.foto_url, { allowDataImage: true }),
     nome: nome.slice(0, 120),
     nome_popular: nomePopular.slice(0, 80),
-    telefone: String(data.telefone || '').trim().slice(0, 30),
+    pais: String(data.pais || 'BR').trim().toUpperCase().slice(0, 3),
+    ddi: String(data.ddi || '55').replace(/\D+/g, '').slice(0, 5) || '55',
+    telefone: mainPhone,
+    telefones: telefones.length ? telefones : mainPhone ? [mainPhone] : [],
     email: String(data.email || '').trim().slice(0, 120),
     cidade: String(data.cidade || '').trim().slice(0, 80),
     uf: String(data.uf || '').trim().toUpperCase().slice(0, 2),
-    data_nascimento: data.data_nascimento || null,
     profissao: String(data.profissao || '').trim().slice(0, 100),
     tipagem_sanguinea: String(data.tipagem_sanguinea || '').trim().toUpperCase().slice(0, 3),
-    contato_emergencia_nome: String(data.contato_emergencia_nome || '').trim().slice(0, 100),
-    contato_emergencia_telefone: String(data.contato_emergencia_telefone || '').trim().slice(0, 30),
+    contato_emergencia_nome: firstEmg.nome,
+    contato_emergencia_telefone: firstEmg.telefone,
+    contatos_emergencia: contatosEmergencia.length
+      ? contatosEmergencia
+      : firstEmg.nome || firstEmg.telefone
+        ? [firstEmg]
+        : [],
     cuidados_especiais: String(data.cuidados_especiais || '').trim().slice(0, 1000),
     endereco_completo: String(data.endereco_completo || '').trim().slice(0, 300),
     redes_sociais: redes,
-    mostrar_endereco: Boolean(data.mostrar_endereco),
-    mostrar_email: Boolean(data.mostrar_email),
+    mostrar_campos: mostrarCampos,
+    mostrar_endereco: mostrarCampos.endereco,
+    mostrar_email: mostrarCampos.email,
     modo_perdido: Boolean(data.modo_perdido),
     mensagem_perdido: String(data.mensagem_perdido || '').trim().slice(0, 300),
     ativo: data.ativo !== false,

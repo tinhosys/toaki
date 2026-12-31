@@ -1,8 +1,7 @@
 /**
- * Gerador de Página HTML 100% Estática — TôAki
- *
- * Gera um arquivo .html autocontido (sem precisar de banco ou JS externo)
- * pronto para hospedar em toaki.net.br/<slug> ou distribuir de forma estática.
+ * Gerador de Página HTML 100% Estática — TôAki (v1.013)
+ * Respeita todos os checkboxes de visibilidade, DDI, múltiplos telefones (até 3)
+ * e múltiplos contatos de emergência (até 3) com todos os links clicáveis!
  */
 import {
   CATEGORIES,
@@ -11,25 +10,39 @@ import {
   buildTelUrl,
   buildWhatsAppUrl,
   escapeHtml,
-  formatDateBR,
   formatPhoneBR,
   sanitizeUrl,
-} from './security.js';
+} from './security.js?v=1.013';
 
 export function generateStaticTagHtml(tag) {
+  const vis = tag.mostrar_campos || {};
+  const show = (k) => vis[k] !== false;
+  const ddi = tag.ddi || '55';
+
   const cat = CATEGORIES[tag.categoria] || CATEGORIES.chaveiro;
   const initials = (tag.nome_popular || tag.nome || 'TA').trim().slice(0, 2).toUpperCase();
   const safePhoto = sanitizeUrl(tag.foto_url, { allowDataImage: true });
   const waMsg = `Olá! Acabei de ler a tag NFC "${tag.nome_popular || tag.nome}" pelo TôAki.`;
-  const waUrl = buildWhatsAppUrl(tag.telefone, waMsg);
-  const emgTelUrl = buildTelUrl(tag.contato_emergencia_telefone || tag.telefone);
-  const emgWaUrl = buildWhatsAppUrl(
-    tag.contato_emergencia_telefone || tag.telefone,
-    `EMERGÊNCIA! Acabei de ler a tag NFC de ${tag.nome_popular || tag.nome}.`
-  );
-  const showEmail = tag.mostrar_email !== false && tag.email;
-  const showAddr = tag.mostrar_endereco !== false && tag.endereco_completo;
+
+  const phones = (Array.isArray(tag.telefones) && tag.telefones.length ? tag.telefones : tag.telefone ? [tag.telefone] : []).slice(0, 3);
+  const mainPhone = phones[0] || '';
+  const waUrl = buildWhatsAppUrl(mainPhone, waMsg, ddi);
+
+  const emgs = (
+    Array.isArray(tag.contatos_emergencia) && tag.contatos_emergencia.length
+      ? tag.contatos_emergencia
+      : (tag.contato_emergencia_nome || tag.contato_emergencia_telefone)
+        ? [{ nome: tag.contato_emergencia_nome || 'Responsável', relacao: '', telefone: tag.contato_emergencia_telefone || '' }]
+        : []
+  ).slice(0, 3);
+  const firstEmgPhone = emgs.find((c) => c.telefone)?.telefone || mainPhone;
+  const emgTelUrl = buildTelUrl(firstEmgPhone, ddi);
+
+  const showEmail = show('email') && tag.mostrar_email !== false && Boolean(tag.email);
+  const showAddr = show('endereco') && tag.mostrar_endereco !== false && Boolean(tag.endereco_completo);
   const mapsUrl = showAddr ? buildMapsUrl(tag.endereco_completo) : '';
+
+  const locText = [show('cidade') && tag.cidade ? tag.cidade : '', show('uf') && tag.uf ? tag.uf : ''].filter(Boolean).join(' - ');
 
   const redes = Array.isArray(tag.redes_sociais) ? tag.redes_sociais : [];
   const socialHtml = redes
@@ -47,29 +60,40 @@ export function generateStaticTagHtml(tag) {
     .join('\n');
 
   const chips = [
-    tag.cidade ? `📍 ${escapeHtml(tag.cidade)}${tag.uf ? ' - ' + escapeHtml(tag.uf) : ''}` : '',
-    tag.profissao ? `💼 ${escapeHtml(tag.profissao)}` : '',
-    tag.data_nascimento ? `🎂 ${escapeHtml(formatDateBR(tag.data_nascimento))}` : '',
+    locText ? `📍 ${escapeHtml(locText)}` : '',
+    show('profissao') && tag.profissao ? `💼 ${escapeHtml(tag.profissao)}` : '',
   ]
     .filter(Boolean)
     .map((c) => `<span class="chip">${c}</span>`)
     .join('');
 
-  const bloodChip = tag.tipagem_sanguinea
+  const bloodChip = show('tipagem_sanguinea') && tag.tipagem_sanguinea
     ? `<span class="chip blood">🩸 Tipo ${escapeHtml(tag.tipagem_sanguinea)}</span>`
     : '';
 
-  const lostBanner = tag.modo_perdido
-    ? `<div class="lost">
-        <div>🚨</div>
-        <div>
-          <strong>ITEM / PET PERDIDO!</strong>
-          <p>${escapeHtml(tag.mensagem_perdido || 'Se você encontrou esta tag, por favor entre em contato imediatamente!')}</p>
-        </div>
-      </div>`
-    : '';
+  const phonesHtml = phones
+    .map((p, i) => {
+      const w = buildWhatsAppUrl(p, waMsg, ddi);
+      const t = buildTelUrl(p, ddi);
+      return `<p style="margin:0 0 8px">📱 <strong>+${escapeHtml(ddi)} ${escapeHtml(formatPhoneBR(p))}</strong> — <a href="${escapeHtml(w)}" target="_blank" rel="noopener noreferrer" style="color:#16a34a;font-weight:700">WhatsApp</a> · <a href="${escapeHtml(t)}" style="color:#4f46e5;font-weight:700">Ligar</a></p>`;
+    })
+    .join('');
 
-  const gpsPhone = (tag.contato_emergencia_telefone || tag.telefone || '').replace(/\D+/g, '');
+  const emgsHtml = emgs
+    .map((c) => {
+      const t = buildTelUrl(c.telefone, ddi);
+      const w = buildWhatsAppUrl(c.telefone, `EMERGÊNCIA! Encontrei a tag NFC de ${tag.nome_popular || tag.nome}.`, ddi);
+      return `<div style="padding:8px 0;border-bottom:1px solid #fecaca">
+        <strong>${escapeHtml(c.nome || 'Responsável')}</strong>${c.relacao ? ` <span style="background:#fee2e2;color:#991b1b;padding:2px 7px;border-radius:99px;font-size:.74rem;font-weight:700">${escapeHtml(c.relacao)}</span>` : ''}<br/>
+        ${c.telefone ? `+${escapeHtml(ddi)} ${escapeHtml(formatPhoneBR(c.telefone))} — ` : ''}
+        ${t ? `<a href="${escapeHtml(t)}" style="color:#b91c1c;font-weight:700">Ligar</a>` : ''}
+        ${w ? ` · <a href="${escapeHtml(w)}" target="_blank" rel="noopener noreferrer" style="color:#16a34a;font-weight:700">WhatsApp</a>` : ''}
+      </div>`;
+    })
+    .join('');
+
+  const gpsDigits = (firstEmgPhone || '').replace(/\D+/g, '');
+  const fullGpsPhone = gpsDigits && !gpsDigits.startsWith(ddi) && gpsDigits.length <= 11 ? ddi + gpsDigits : gpsDigits;
 
   return `<!DOCTYPE html>
 <html lang="pt-BR">
@@ -82,7 +106,7 @@ export function generateStaticTagHtml(tag) {
     *{box-sizing:border-box}
     body{margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#f5f7fc;color:#0f172a;padding:18px 14px 44px}
     .wrap{max-width:460px;margin:0 auto}
-    .lost{background:linear-gradient(135deg,#ef4444,#dc2626);color:#fff;border-radius:18px;padding:14px 16px;margin-bottom:14px;display:flex;gap:12px;font-size:.9rem;box-shadow:0 10px 24px rgba(239,68,68,.3)}
+    .lost{background:linear-gradient(135deg,#ef4444,#dc2626);color:#fff;border-radius:18px;padding:14px 16px;margin-bottom:14px;display:flex;gap:12px;font-size:.9rem}
     .lost p{margin:4px 0 0;opacity:.95}
     .card{background:#fff;border-radius:28px;overflow:hidden;box-shadow:0 20px 50px rgba(15,23,42,.1)}
     .hero{padding:26px 20px 68px;text-align:center;color:#fff;background:${cat.gradient};position:relative}
@@ -113,25 +137,22 @@ export function generateStaticTagHtml(tag) {
 </head>
 <body>
   <div class="wrap">
-    ${lostBanner}
+    ${tag.modo_perdido ? `<div class="lost"><div>🚨</div><div><strong>ITEM / PET PERDIDO!</strong><p>${escapeHtml(tag.mensagem_perdido || 'Entre em contato imediatamente!')}</p></div></div>` : ''}
     <main class="card">
-      <div class="hero"><span class="pill">${escapeHtml(cat.badge)}</span></div>
+      <div class="hero">${show('categoria') ? `<span class="pill">${escapeHtml(cat.badge)}</span>` : ''}</div>
       <div class="av-wrap"><div class="av">${safePhoto ? `<img src="${escapeHtml(safePhoto)}" alt="${escapeHtml(tag.nome_popular)}" />` : escapeHtml(initials)}</div></div>
       <div class="body">
-        <h1>${escapeHtml(tag.nome_popular || tag.nome)}</h1>
-        <p class="sub">${escapeHtml(tag.nome)}</p>
+        ${show('nome_popular') ? `<h1>${escapeHtml(tag.nome_popular || tag.nome)}</h1>` : ''}
+        ${show('nome') ? `<p class="sub">${escapeHtml(tag.nome)}</p>` : ''}
         <div class="chips">${chips}${bloodChip}</div>
 
-        ${waUrl ? `<a class="btn btn-wa" href="${escapeHtml(waUrl)}" target="_blank" rel="noopener noreferrer">💬 Chamar no WhatsApp (${escapeHtml(formatPhoneBR(tag.telefone))})</a>` : ''}
-        ${gpsPhone ? `<button class="btn btn-gps" type="button" onclick="sendLocation()">📍 Achei! Enviar minha localização</button>` : ''}
+        ${waUrl ? `<a class="btn btn-wa" href="${escapeHtml(waUrl)}" target="_blank" rel="noopener noreferrer">💬 Chamar no WhatsApp (+${escapeHtml(ddi)} ${escapeHtml(formatPhoneBR(mainPhone))})</a>` : ''}
+        ${fullGpsPhone ? `<button class="btn btn-gps" type="button" onclick="sendLocation()">📍 Achei! Enviar minha localização</button>` : ''}
         ${emgTelUrl ? `<a class="btn btn-emg" href="${escapeHtml(emgTelUrl)}">🚨 Ligar para Emergência</a>` : ''}
 
         ${tag.cuidados_especiais ? `<section class="sec care"><h3>⚠️ Cuidados Especiais</h3><div style="white-space:pre-line;font-size:.92rem">${escapeHtml(tag.cuidados_especiais)}</div></section>` : ''}
-
-        ${(tag.contato_emergencia_nome || tag.contato_emergencia_telefone) ? `<section class="sec emg"><h3 style="color:#b91c1c">🆘 Contato de Emergência</h3><div><strong>${escapeHtml(tag.contato_emergencia_nome || 'Responsável')}</strong><br/>${escapeHtml(formatPhoneBR(tag.contato_emergencia_telefone))}</div>${emgWaUrl ? `<a style="display:inline-block;margin-top:8px;color:#b91c1c;font-weight:700" href="${escapeHtml(emgWaUrl)}" target="_blank" rel="noopener noreferrer">Enviar WhatsApp de Emergência →</a>` : ''}</section>` : ''}
-
-        ${(showEmail || showAddr) ? `<section class="sec"><h3>📋 Informações</h3>${showEmail ? `<p style="margin:0 0 8px">✉️ <a href="mailto:${escapeHtml(tag.email)}" style="color:#4f46e5;font-weight:600">${escapeHtml(tag.email)}</a></p>` : ''}${showAddr ? `<p style="margin:0">🏠 ${escapeHtml(tag.endereco_completo)}${mapsUrl ? ` <br/><a href="${escapeHtml(mapsUrl)}" target="_blank" rel="noopener noreferrer" style="color:#4f46e5;font-weight:700;font-size:.86rem">Abrir no Google Maps →</a>` : ''}</p>` : ''}</section>` : ''}
-
+        ${emgs.length ? `<section class="sec emg"><h3 style="color:#b91c1c">🆘 Contatos de Emergência</h3>${emgsHtml}</section>` : ''}
+        ${(phones.length || showEmail || showAddr) ? `<section class="sec"><h3>📋 Informações</h3>${phonesHtml}${showEmail ? `<p style="margin:0 0 8px">✉️ <a href="mailto:${escapeHtml(tag.email)}" style="color:#4f46e5;font-weight:600">${escapeHtml(tag.email)}</a></p>` : ''}${showAddr ? `<p style="margin:0">🏠 ${escapeHtml(tag.endereco_completo)}${mapsUrl ? ` <br/><a href="${escapeHtml(mapsUrl)}" target="_blank" rel="noopener noreferrer" style="color:#4f46e5;font-weight:700;font-size:.86rem">Abrir no Google Maps →</a>` : ''}</p>` : ''}</section>` : ''}
         ${socialHtml ? `<section class="sec"><h3>🌐 Redes Sociais</h3><div class="grid">${socialHtml}</div></section>` : ''}
       </div>
     </main>
@@ -139,7 +160,7 @@ export function generateStaticTagHtml(tag) {
   </div>
   <script>
     function sendLocation(){
-      var p = ${JSON.stringify(gpsPhone.length <= 11 ? '55' + gpsPhone : gpsPhone)};
+      var p = ${JSON.stringify(fullGpsPhone)};
       var name = ${JSON.stringify(tag.nome_popular || tag.nome)};
       if(!navigator.geolocation){ window.open('https://wa.me/'+p+'?text='+encodeURIComponent('Olá! Encontrei a tag de '+name),'_blank'); return; }
       navigator.geolocation.getCurrentPosition(function(pos){

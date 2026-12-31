@@ -8,16 +8,15 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=1.010" />
+  <link rel="stylesheet" href="css/styles.css?v=1.013" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-inner">
       <div style="display:flex;align-items:center;gap:12px;">
-        <a href="index.html" class="brand-logo">
+        <a href="index.html" class="brand-logo" title="TôAki NFC">
           <img src="assets/logo-toaki.png" alt="Logo TôAki NFC" class="brand-logo-img" />
-          <span>TôAki</span>
         </a>
         <span class="tag-slug-pill" id="header-slug">/carregando...</span>
       </div>
@@ -90,7 +89,10 @@
           </div>
 
           <div class="field col-6">
-            <label for="e-categoria">Tipo de Uso (Chaveiro 3D)</label>
+            <div class="field-head">
+              <label for="e-categoria">Tipo de Uso (Chaveiro 3D)</label>
+              <label class="vis-check"><input type="checkbox" id="e-vis-categoria" checked /> Exibir</label>
+            </div>
             <select id="e-categoria">
               <option value="chaveiro">🔑 Chaveiro / Objeto</option>
               <option value="pet">🐾 Pet / Coleira</option>
@@ -115,44 +117,72 @@
           </div>
 
           <div class="field col-6">
-            <label for="e-nome">Nome Completo *</label>
+            <div class="field-head">
+              <label for="e-nome">Nome Completo *</label>
+              <label class="vis-check"><input type="checkbox" id="e-vis-nome" checked /> Exibir</label>
+            </div>
             <input type="text" id="e-nome" required />
           </div>
           <div class="field col-6">
-            <label for="e-nome-popular">Nome Popular / Apelido *</label>
+            <div class="field-head">
+              <label for="e-nome-popular">Nome Popular / Apelido *</label>
+              <label class="vis-check"><input type="checkbox" id="e-vis-nome-popular" checked /> Exibir</label>
+            </div>
             <input type="text" id="e-nome-popular" required />
           </div>
 
-          <div class="section-divider">📱 Contato e Dados Pessoais</div>
+          <div class="section-divider">📱 País, Telefones (até 3) e Dados Pessoais</div>
+
+          <div class="field col-4">
+            <label for="e-pais">País / DDI *</label>
+            <div class="country-select-wrap">
+              <img id="e-pais-flag" class="country-flag-img" src="https://flagcdn.com/24x18/br.png" alt="Bandeira" />
+              <select id="e-pais"></select>
+            </div>
+          </div>
+
+          <div class="field col-8">
+            <div class="field-head">
+              <label>Telefones / WhatsApp * (máx. 3)</label>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-e-add-phone">➕ Adicionar Telefone</button>
+            </div>
+            <div id="e-phones-list" class="multi-list"></div>
+          </div>
 
           <div class="field col-6">
-            <label for="e-telefone">Telefone / WhatsApp *</label>
-            <input type="tel" id="e-telefone" required placeholder="(00) 0 0000-0000" maxlength="16" inputmode="numeric" />
+            <div class="field-head">
+              <label for="e-email">E-mail</label>
+              <label class="vis-check"><input type="checkbox" id="e-vis-email" checked /> Exibir</label>
+            </div>
+            <input type="email" id="e-email" />
           </div>
           <div class="field col-6">
-            <label for="e-email">E-mail</label>
-            <input type="email" id="e-email" />
+            <div class="field-head">
+              <label for="e-profissao">Profissão / Descrição</label>
+              <label class="vis-check"><input type="checkbox" id="e-vis-profissao" checked /> Exibir</label>
+            </div>
+            <input type="text" id="e-profissao" />
           </div>
 
           <div class="field col-4">
-            <label for="e-cidade">Cidade</label>
+            <div class="field-head">
+              <label for="e-cidade">Cidade</label>
+              <label class="vis-check"><input type="checkbox" id="e-vis-cidade" checked /> Exibir</label>
+            </div>
             <input type="text" id="e-cidade" />
           </div>
           <div class="field col-4">
-            <label for="e-uf">UF</label>
+            <div class="field-head">
+              <label for="e-uf">UF</label>
+              <label class="vis-check"><input type="checkbox" id="e-vis-uf" checked /> Exibir</label>
+            </div>
             <input type="text" id="e-uf" maxlength="2" style="text-transform:uppercase;" />
           </div>
           <div class="field col-4">
-            <label for="e-nascimento">Data de Nascimento</label>
-            <input type="date" id="e-nascimento" />
-          </div>
-
-          <div class="field col-6">
-            <label for="e-profissao">Profissão / Descrição</label>
-            <input type="text" id="e-profissao" />
-          </div>
-          <div class="field col-6">
-            <label for="e-sangue">Tipagem Sanguínea</label>
+            <div class="field-head">
+              <label for="e-sangue">Tipagem Sanguínea</label>
+              <label class="vis-check"><input type="checkbox" id="e-vis-sangue" checked /> Exibir</label>
+            </div>
             <select id="e-sangue">
               <option value="">Não informado</option>
               <option value="A+">A+</option>
@@ -167,19 +197,21 @@
           </div>
 
           <div class="field col-12">
-            <label for="e-endereco">Endereço Completo</label>
+            <div class="field-head">
+              <label for="e-endereco">Endereço Completo</label>
+              <label class="vis-check"><input type="checkbox" id="e-vis-endereco" checked /> Exibir</label>
+            </div>
             <input type="text" id="e-endereco" />
           </div>
 
-          <div class="section-divider">🚨 Emergência e Cuidados Especiais</div>
+          <div class="section-divider">🚨 Contatos de Emergência (até 3) e Cuidados Especiais</div>
 
-          <div class="field col-6">
-            <label for="e-emg-nome">Nome do Contato de Emergência</label>
-            <input type="text" id="e-emg-nome" />
-          </div>
-          <div class="field col-6">
-            <label for="e-emg-tel">Telefone de Emergência</label>
-            <input type="tel" id="e-emg-tel" placeholder="(00) 0 0000-0000" maxlength="16" inputmode="numeric" />
+          <div class="field col-12">
+            <div class="field-head">
+              <label>Contatos de Emergência (Nome, Relação e Telefone — máx. 3)</label>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-e-add-emg">➕ Adicionar Emergência</button>
+            </div>
+            <div id="e-emg-list" class="multi-list"></div>
           </div>
           <div class="field col-12">
             <label for="e-cuidados">Cuidados Especiais / Observações</label>
@@ -235,25 +267,6 @@
             <input type="text" id="e-mensagem-perdido" placeholder="Ex: Chave perdida no centro! Por favor ligue ou mande sua localização." />
           </div>
 
-          <div class="col-6">
-            <label class="toggle-row">
-              <div>
-                <strong>Exibir Endereço</strong>
-                <span>Mostra o endereço e link do Google Maps na página pública.</span>
-              </div>
-              <input type="checkbox" id="e-mostrar-endereco" />
-            </label>
-          </div>
-          <div class="col-6">
-            <label class="toggle-row">
-              <div>
-                <strong>Exibir E-mail</strong>
-                <span>Mostra o e-mail na página pública.</span>
-              </div>
-              <input type="checkbox" id="e-mostrar-email" />
-            </label>
-          </div>
-
           <div class="col-12" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px;padding-top:14px;border-top:1px solid var(--border);">
             <button type="button" class="btn btn-danger-soft" id="btn-e-delete">🗑️ Excluir Tag</button>
             <button type="submit" class="btn btn-primary btn-lg" id="btn-e-save">💾 Salvar Alterações</button>
@@ -276,6 +289,6 @@
 
   <div id="toast" class="toast"></div>
 
-  <script type="module" src="js/editar.js?v=1.010"></script>
+  <script type="module" src="js/editar.js?v=1.013"></script>
 </body>
 </html>

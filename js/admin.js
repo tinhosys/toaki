@@ -1,15 +1,20 @@
-import { CONFIG } from './config.js?v=1.010';
-import { auth, db } from './db.js?v=1.010';
+import { CONFIG } from './config.js?v=1.013';
+import { auth, db } from './db.js?v=1.013';
 import {
   CATEGORIES,
+  EMERGENCY_RELATIONS,
+  FALLBACK_COUNTRIES,
   SOCIAL_PLATFORMS,
   attachPhoneMask,
   compressImageFile,
   escapeHtml,
+  fetchCountriesWithDdi,
   formatPhoneBR,
+  getFlagImageUrl,
+  maskPhoneInputValue,
   normalizeSlug,
-} from './security.js?v=1.010';
-import { downloadStaticTagHtml } from './static-export.js?v=1.010';
+} from './security.js?v=1.013';
+import { downloadStaticTagHtml } from './static-export.js?v=1.013';
 
 // Estado em memória
 let allTags = [];
@@ -53,8 +58,7 @@ async function initAuth() {
   document.querySelectorAll('[data-app-version]').forEach((el) => {
     el.textContent = `Versão ${CONFIG.APP_VERSION}`;
   });
-  attachPhoneMask($('#c-telefone'));
-  attachPhoneMask($('#c-emg-tel'));
+  initCountryAndLists();
 
   // Mostra botão de biometria se suportado, ativado e com sessão persistida
   const bioSupported = await auth.isBiometricSupported();
@@ -433,6 +437,7 @@ function setNfcLedStatus(mode, title, desc, chipId = '') {
   const bar = $('#c-nfc-bar');
   const led = $('#c-nfc-led');
   const resetBtn = $('#btn-reset-nfc');
+  const descEl = $('#c-nfc-status-desc');
   bar.classList.remove('led-green', 'led-red');
   led.classList.remove('green', 'red');
 
@@ -450,7 +455,13 @@ function setNfcLedStatus(mode, title, desc, chipId = '') {
     resetBtn.classList.add('hidden');
   }
   $('#c-nfc-status-title').textContent = title;
-  $('#c-nfc-status-desc').textContent = desc;
+  if (desc) {
+    descEl.textContent = desc;
+    descEl.classList.remove('hidden');
+  } else {
+    descEl.textContent = '';
+    descEl.classList.add('hidden');
+  }
 }
 
 async function processScannedNfcChip(serialNumber, hasNdefData) {
@@ -615,6 +626,134 @@ $('#btn-confirm-reset').addEventListener('click', async () => {
   }
 });
 
+// ============================================================
+// PAÍS / DDI + MÚLTIPLOS TELEFONES (ATÉ 3) + EMERGÊNCIA (ATÉ 3)
+// ============================================================
+let countriesList = FALLBACK_COUNTRIES;
+let selectedCountry = FALLBACK_COUNTRIES[0];
+
+function populateCountrySelect(selectEl, flagImgEl, list, currentCode = 'BR') {
+  selectEl.innerHTML = list
+    .map((c) => `<option value="${escapeHtml(c.code)}" data-ddi="${escapeHtml(c.ddi)}">${escapeHtml(c.flag)} ${escapeHtml(c.name)} (+${escapeHtml(c.ddi)})</option>`)
+    .join('');
+  selectEl.value = currentCode || 'BR';
+  const chosen = list.find((c) => c.code === selectEl.value) || list[0];
+  selectedCountry = chosen;
+  if (flagImgEl) flagImgEl.src = getFlagImageUrl(chosen.code);
+  updateAllDdiBadges();
+}
+
+function updateAllDdiBadges() {
+  document.querySelectorAll('.c-ddi-flag').forEach((img) => {
+    img.src = getFlagImageUrl(selectedCountry.code);
+  });
+  document.querySelectorAll('.c-ddi-code').forEach((span) => {
+    span.textContent = `+${selectedCountry.ddi}`;
+  });
+}
+
+function addCreatePhoneRow(value = '') {
+  const list = $('#c-phones-list');
+  if (list.children.length >= 3) {
+    showToast('Máximo de 3 telefones por tag.');
+    return;
+  }
+  const idx = list.children.length;
+  const row = document.createElement('div');
+  row.className = 'phone-row';
+  row.innerHTML = `
+    <span class="phone-ddi-box">
+      <img class="country-flag-img c-ddi-flag" src="${getFlagImageUrl(selectedCountry.code)}" alt="" />
+      <span class="c-ddi-code">+${escapeHtml(selectedCountry.ddi)}</span>
+    </span>
+    <input type="tel" class="c-phone-input" ${idx === 0 ? 'required' : ''} placeholder="(00) 0 0000-0000" maxlength="16" inputmode="numeric" value="${escapeHtml(maskPhoneInputValue(value))}" style="flex:1;" />
+    ${idx > 0 ? '<button type="button" class="btn btn-danger-soft btn-sm c-rm-phone">✕</button>' : ''}
+  `;
+  attachPhoneMask(row.querySelector('.c-phone-input'));
+  row.querySelector('.c-rm-phone')?.addEventListener('click', () => row.remove());
+  list.appendChild(row);
+}
+
+function collectCreatePhones() {
+  return Array.from($('#c-phones-list').querySelectorAll('.c-phone-input'))
+    .map((inp) => inp.value.trim())
+    .filter(Boolean)
+    .slice(0, 3);
+}
+
+function addCreateEmgRow(item = { nome: '', relacao: 'Pai', telefone: '' }) {
+  const list = $('#c-emg-list');
+  if (list.children.length >= 3) {
+    showToast('Máximo de 3 contatos de emergência por tag.');
+    return;
+  }
+  const idx = list.children.length;
+  const isCustom = item.relacao && !EMERGENCY_RELATIONS.includes(item.relacao);
+  const relOptions = EMERGENCY_RELATIONS.map(
+    (r) => `<option value="${escapeHtml(r)}" ${(isCustom ? r === 'Outro' : r === item.relacao) ? 'selected' : ''}>${escapeHtml(r)}</option>`
+  ).join('');
+
+  const row = document.createElement('div');
+  row.className = 'emergency-row';
+  row.innerHTML = `
+    <input type="text" class="c-emg-nome" placeholder="Nome da pessoa" value="${escapeHtml(item.nome || '')}" />
+    <div style="display:flex;flex-direction:column;gap:4px;">
+      <select class="c-emg-rel">${relOptions}</select>
+      <input type="text" class="c-emg-rel-custom ${isCustom ? '' : 'hidden'}" placeholder="Qual relação?" value="${escapeHtml(isCustom ? item.relacao : '')}" />
+    </div>
+    <div class="phone-row" style="gap:6px;">
+      <span class="phone-ddi-box" style="padding:0 8px;font-size:0.8rem;">
+        <img class="country-flag-img c-ddi-flag" src="${getFlagImageUrl(selectedCountry.code)}" alt="" />
+        <span class="c-ddi-code">+${escapeHtml(selectedCountry.ddi)}</span>
+      </span>
+      <input type="tel" class="c-emg-tel" placeholder="(00) 0 0000-0000" maxlength="16" inputmode="numeric" value="${escapeHtml(maskPhoneInputValue(item.telefone || ''))}" style="flex:1;" />
+    </div>
+    ${idx > 0 ? '<button type="button" class="btn btn-danger-soft btn-sm c-rm-emg">✕</button>' : '<span style="width:32px;"></span>'}
+  `;
+  const relSel = row.querySelector('.c-emg-rel');
+  const relCustom = row.querySelector('.c-emg-rel-custom');
+  relSel.addEventListener('change', () => {
+    relCustom.classList.toggle('hidden', relSel.value !== 'Outro');
+  });
+  attachPhoneMask(row.querySelector('.c-emg-tel'));
+  row.querySelector('.c-rm-emg')?.addEventListener('click', () => row.remove());
+  list.appendChild(row);
+}
+
+function collectCreateEmg() {
+  return Array.from($('#c-emg-list').querySelectorAll('.emergency-row'))
+    .map((row) => {
+      const selVal = row.querySelector('.c-emg-rel').value;
+      const relacao = selVal === 'Outro' ? row.querySelector('.c-emg-rel-custom').value.trim() || 'Outro' : selVal;
+      return {
+        nome: row.querySelector('.c-emg-nome').value.trim(),
+        relacao,
+        telefone: row.querySelector('.c-emg-tel').value.trim(),
+      };
+    })
+    .filter((c) => c.nome || c.telefone)
+    .slice(0, 3);
+}
+
+async function initCountryAndLists() {
+  populateCountrySelect($('#c-pais'), $('#c-pais-flag'), FALLBACK_COUNTRIES, 'BR');
+  if (!$('#c-phones-list').children.length) addCreatePhoneRow();
+  if (!$('#c-emg-list').children.length) addCreateEmgRow();
+
+  $('#c-pais').addEventListener('change', () => {
+    const code = $('#c-pais').value;
+    selectedCountry = countriesList.find((c) => c.code === code) || FALLBACK_COUNTRIES[0];
+    $('#c-pais-flag').src = getFlagImageUrl(selectedCountry.code);
+    updateAllDdiBadges();
+  });
+
+  $('#btn-c-add-phone').addEventListener('click', () => addCreatePhoneRow());
+  $('#btn-c-add-emg').addEventListener('click', () => addCreateEmgRow());
+
+  countriesList = await fetchCountriesWithDdi();
+  populateCountrySelect($('#c-pais'), $('#c-pais-flag'), countriesList, selectedCountry.code);
+}
+
 // Builder de Redes Sociais
 function addSocialRow(plataforma = 'instagram', label = '', url = '') {
   const row = document.createElement('div');
@@ -678,6 +817,26 @@ $('#create-tag-form').addEventListener('submit', async (e) => {
       fotoUrl = await db.uploadPhoto(slug, pendingPhoto.blob, pendingPhoto.dataUrl);
     }
 
+    const telefones = collectCreatePhones();
+    if (!telefones.length) {
+      showToast('Informe pelo menos 1 telefone / WhatsApp.');
+      btn.disabled = false;
+      btn.textContent = '💾 Salvar Tag e Gerar Link NFC';
+      return;
+    }
+    const contatosEmergencia = collectCreateEmg();
+    const mostrarCampos = {
+      nome: $('#c-vis-nome').checked,
+      nome_popular: $('#c-vis-nome-popular').checked,
+      categoria: $('#c-vis-categoria').checked,
+      email: $('#c-vis-email').checked,
+      profissao: $('#c-vis-profissao').checked,
+      cidade: $('#c-vis-cidade').checked,
+      uf: $('#c-vis-uf').checked,
+      tipagem_sanguinea: $('#c-vis-sangue').checked,
+      endereco: $('#c-vis-endereco').checked,
+    };
+
     const created = await db.createTag({
       slug,
       nfc_chip_id: $('#c-nfc-id').value.trim() || null,
@@ -686,23 +845,31 @@ $('#create-tag-form').addEventListener('submit', async (e) => {
       foto_url: fotoUrl,
       nome: $('#c-nome').value,
       nome_popular: $('#c-nome-popular').value,
-      telefone: $('#c-telefone').value,
+      pais: selectedCountry.code,
+      ddi: selectedCountry.ddi,
+      telefone: telefones[0],
+      telefones,
       email: $('#c-email').value,
       cidade: $('#c-cidade').value,
       uf: $('#c-uf').value,
-      data_nascimento: $('#c-nascimento').value || null,
       profissao: $('#c-profissao').value,
       tipagem_sanguinea: $('#c-sangue').value,
-      contato_emergencia_nome: $('#c-emg-nome').value,
-      contato_emergencia_telefone: $('#c-emg-tel').value,
+      contato_emergencia_nome: contatosEmergencia[0]?.nome || '',
+      contato_emergencia_telefone: contatosEmergencia[0]?.telefone || '',
+      contatos_emergencia: contatosEmergencia,
       cuidados_especiais: $('#c-cuidados').value,
       endereco_completo: $('#c-endereco').value,
       redes_sociais: collectSocialRows(),
-      mostrar_endereco: $('#c-mostrar-endereco').checked,
-      mostrar_email: $('#c-mostrar-email').checked,
+      mostrar_campos: mostrarCampos,
+      mostrar_endereco: mostrarCampos.endereco,
+      mostrar_email: mostrarCampos.email,
     });
 
     e.target.reset();
+    $('#c-phones-list').innerHTML = '';
+    addCreatePhoneRow();
+    $('#c-emg-list').innerHTML = '';
+    addCreateEmgRow();
     $('#c-social-list').innerHTML = '';
     addSocialRow('instagram', '', '');
     $('#c-photo-preview').textContent = '📷';
@@ -710,7 +877,7 @@ $('#create-tag-form').addEventListener('submit', async (e) => {
     slugManuallyEdited = false;
     scannedChipState = { id: '', hasData: false, linkedTag: null };
     $('#c-nfc-id').value = '';
-    setNfcLedStatus('idle', 'Aguardando leitura da tag NFC', 'Aproxime a tag NFC para verificar se está livre (verde) ou ocupada (vermelho).');
+    setNfcLedStatus('idle', 'Aguardando leitura da tag NFC', '');
 
     await refreshTags();
     showToast(`Tag "/${created.slug}" criada com sucesso!`);

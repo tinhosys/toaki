@@ -1,21 +1,27 @@
-import { CONFIG } from './config.js?v=1.010';
-import { auth, db } from './db.js?v=1.010';
+import { CONFIG } from './config.js?v=1.013';
+import { auth, db } from './db.js?v=1.013';
 import {
   CATEGORIES,
+  EMERGENCY_RELATIONS,
+  FALLBACK_COUNTRIES,
   SOCIAL_PLATFORMS,
   attachPhoneMask,
   compressImageFile,
   escapeHtml,
+  fetchCountriesWithDdi,
   formatPhoneBR,
+  getFlagImageUrl,
   maskPhoneInputValue,
   normalizeSlug,
-} from './security.js?v=1.010';
-import { downloadStaticTagHtml } from './static-export.js?v=1.010';
+} from './security.js?v=1.013';
+import { downloadStaticTagHtml } from './static-export.js?v=1.013';
 
 const $ = (sel) => document.querySelector(sel);
 
 let currentTag = null;
 let pendingPhoto = { dataUrl: null, blob: null, removed: false };
+let countriesList = FALLBACK_COUNTRIES;
+let selectedCountry = FALLBACK_COUNTRIES[0];
 
 function showToast(msg) {
   const el = $('#toast');
@@ -36,8 +42,15 @@ async function init() {
   document.querySelectorAll('[data-app-version]').forEach((el) => {
     el.textContent = `Versão ${CONFIG.APP_VERSION}`;
   });
-  attachPhoneMask($('#e-telefone'));
-  attachPhoneMask($('#e-emg-tel'));
+  $('#btn-e-add-phone').addEventListener('click', () => { addEditPhoneRow(); updateLivePreview(); });
+  $('#btn-e-add-emg').addEventListener('click', () => { addEditEmgRow(); updateLivePreview(); });
+  $('#e-pais').addEventListener('change', () => {
+    const code = $('#e-pais').value;
+    selectedCountry = countriesList.find((c) => c.code === code) || FALLBACK_COUNTRIES[0];
+    $('#e-pais-flag').src = getFlagImageUrl(selectedCountry.code);
+    updateEditDdiBadges();
+    updateLivePreview();
+  });
 
   const params = new URLSearchParams(window.location.search);
   const slug = normalizeSlug(params.get('slug'));
@@ -74,7 +87,78 @@ async function init() {
   }
 }
 
-function populateForm(tag) {
+function updateEditDdiBadges() {
+  document.querySelectorAll('.e-ddi-flag').forEach((img) => {
+    img.src = getFlagImageUrl(selectedCountry.code);
+  });
+  document.querySelectorAll('.e-ddi-code').forEach((span) => {
+    span.textContent = `+${selectedCountry.ddi}`;
+  });
+}
+
+function addEditPhoneRow(value = '') {
+  const list = $('#e-phones-list');
+  if (list.children.length >= 3) {
+    showToast('Máximo de 3 telefones por tag.');
+    return;
+  }
+  const idx = list.children.length;
+  const row = document.createElement('div');
+  row.className = 'phone-row';
+  row.innerHTML = `
+    <span class="phone-ddi-box">
+      <img class="country-flag-img e-ddi-flag" src="${getFlagImageUrl(selectedCountry.code)}" alt="" />
+      <span class="e-ddi-code">+${escapeHtml(selectedCountry.ddi)}</span>
+    </span>
+    <input type="tel" class="e-phone-input" ${idx === 0 ? 'required' : ''} placeholder="(00) 0 0000-0000" maxlength="16" inputmode="numeric" value="${escapeHtml(maskPhoneInputValue(value))}" style="flex:1;" />
+    ${idx > 0 ? '<button type="button" class="btn btn-danger-soft btn-sm e-rm-phone">✕</button>' : ''}
+  `;
+  attachPhoneMask(row.querySelector('.e-phone-input'));
+  row.querySelector('.e-rm-phone')?.addEventListener('click', () => { row.remove(); updateLivePreview(); });
+  list.appendChild(row);
+}
+
+function addEditEmgRow(item = { nome: '', relacao: 'Pai', telefone: '' }) {
+  const list = $('#e-emg-list');
+  if (list.children.length >= 3) {
+    showToast('Máximo de 3 contatos de emergência por tag.');
+    return;
+  }
+  const idx = list.children.length;
+  const isCustom = item.relacao && !EMERGENCY_RELATIONS.includes(item.relacao);
+  const relOptions = EMERGENCY_RELATIONS.map(
+    (r) => `<option value="${escapeHtml(r)}" ${(isCustom ? r === 'Outro' : r === item.relacao) ? 'selected' : ''}>${escapeHtml(r)}</option>`
+  ).join('');
+
+  const row = document.createElement('div');
+  row.className = 'emergency-row';
+  row.innerHTML = `
+    <input type="text" class="e-emg-nome" placeholder="Nome da pessoa" value="${escapeHtml(item.nome || '')}" />
+    <div style="display:flex;flex-direction:column;gap:4px;">
+      <select class="e-emg-rel">${relOptions}</select>
+      <input type="text" class="e-emg-rel-custom ${isCustom ? '' : 'hidden'}" placeholder="Qual relação?" value="${escapeHtml(isCustom ? item.relacao : '')}" />
+    </div>
+    <div class="phone-row" style="gap:6px;">
+      <span class="phone-ddi-box" style="padding:0 8px;font-size:0.8rem;">
+        <img class="country-flag-img e-ddi-flag" src="${getFlagImageUrl(selectedCountry.code)}" alt="" />
+        <span class="e-ddi-code">+${escapeHtml(selectedCountry.ddi)}</span>
+      </span>
+      <input type="tel" class="e-emg-tel" placeholder="(00) 0 0000-0000" maxlength="16" inputmode="numeric" value="${escapeHtml(maskPhoneInputValue(item.telefone || ''))}" style="flex:1;" />
+    </div>
+    ${idx > 0 ? '<button type="button" class="btn btn-danger-soft btn-sm e-rm-emg">✕</button>' : '<span style="width:32px;"></span>'}
+  `;
+  const relSel = row.querySelector('.e-emg-rel');
+  const relCustom = row.querySelector('.e-emg-rel-custom');
+  relSel.addEventListener('change', () => {
+    relCustom.classList.toggle('hidden', relSel.value !== 'Outro');
+    updateLivePreview();
+  });
+  attachPhoneMask(row.querySelector('.e-emg-tel'));
+  row.querySelector('.e-rm-emg')?.addEventListener('click', () => { row.remove(); updateLivePreview(); });
+  list.appendChild(row);
+}
+
+async function populateForm(tag) {
   $('#header-slug').textContent = '/' + tag.slug;
   const host = window.location.hostname;
   $('#btn-view-public').href =
@@ -90,23 +174,58 @@ function populateForm(tag) {
   $('#e-categoria').value = tag.categoria || 'chaveiro';
   $('#e-nome').value = tag.nome || '';
   $('#e-nome-popular').value = tag.nome_popular || '';
-  $('#e-telefone').value = maskPhoneInputValue(tag.telefone || '');
   $('#e-email').value = tag.email || '';
   $('#e-cidade').value = tag.cidade || '';
   $('#e-uf').value = tag.uf || '';
-  $('#e-nascimento').value = tag.data_nascimento ? String(tag.data_nascimento).slice(0, 10) : '';
   $('#e-profissao').value = tag.profissao || '';
   $('#e-sangue').value = tag.tipagem_sanguinea || '';
   $('#e-endereco').value = tag.endereco_completo || '';
-  $('#e-emg-nome').value = tag.contato_emergencia_nome || '';
-  $('#e-emg-tel').value = maskPhoneInputValue(tag.contato_emergencia_telefone || '');
   $('#e-cuidados').value = tag.cuidados_especiais || '';
+
+  // País e DDI
+  const code = (tag.pais || 'BR').toUpperCase();
+  const fillCountries = (list) => {
+    $('#e-pais').innerHTML = list
+      .map((c) => `<option value="${escapeHtml(c.code)}">${escapeHtml(c.flag)} ${escapeHtml(c.name)} (+${escapeHtml(c.ddi)})</option>`)
+      .join('');
+    $('#e-pais').value = code;
+    selectedCountry = list.find((c) => c.code === code) || list[0];
+    $('#e-pais-flag').src = getFlagImageUrl(selectedCountry.code);
+    updateEditDdiBadges();
+  };
+  fillCountries(FALLBACK_COUNTRIES);
+
+  // Telefones (até 3)
+  $('#e-phones-list').innerHTML = '';
+  const phones = Array.isArray(tag.telefones) && tag.telefones.length
+    ? tag.telefones
+    : tag.telefone ? [tag.telefone] : [''];
+  phones.slice(0, 3).forEach((p) => addEditPhoneRow(p));
+
+  // Contatos de emergência (até 3)
+  $('#e-emg-list').innerHTML = '';
+  const emgs = Array.isArray(tag.contatos_emergencia) && tag.contatos_emergencia.length
+    ? tag.contatos_emergencia
+    : (tag.contato_emergencia_nome || tag.contato_emergencia_telefone)
+      ? [{ nome: tag.contato_emergencia_nome || '', relacao: 'Outro', telefone: tag.contato_emergencia_telefone || '' }]
+      : [{ nome: '', relacao: 'Pai', telefone: '' }];
+  emgs.slice(0, 3).forEach((c) => addEditEmgRow(c));
+
+  // Visibilidade por campo
+  const vis = tag.mostrar_campos || {};
+  $('#e-vis-nome').checked = vis.nome !== false;
+  $('#e-vis-nome-popular').checked = vis.nome_popular !== false;
+  $('#e-vis-categoria').checked = vis.categoria !== false;
+  $('#e-vis-email').checked = vis.email !== false && tag.mostrar_email !== false;
+  $('#e-vis-profissao').checked = vis.profissao !== false;
+  $('#e-vis-cidade').checked = vis.cidade !== false;
+  $('#e-vis-uf').checked = vis.uf !== false;
+  $('#e-vis-sangue').checked = vis.tipagem_sanguinea !== false;
+  $('#e-vis-endereco').checked = vis.endereco !== false && tag.mostrar_endereco !== false;
 
   $('#e-ativo').checked = tag.ativo !== false;
   $('#e-modo-perdido').checked = Boolean(tag.modo_perdido);
   $('#e-mensagem-perdido').value = tag.mensagem_perdido || '';
-  $('#e-mostrar-endereco').checked = tag.mostrar_endereco !== false;
-  $('#e-mostrar-email').checked = tag.mostrar_email !== false;
 
   renderPhotoPreview(tag.foto_url);
 
@@ -119,6 +238,8 @@ function populateForm(tag) {
   }
 
   updateLivePreview();
+  countriesList = await fetchCountriesWithDdi();
+  fillCountries(countriesList);
 }
 
 function renderPhotoPreview(url) {
@@ -158,6 +279,24 @@ function collectFormState() {
     ? ''
     : pendingPhoto.dataUrl || currentTag.foto_url || '';
 
+  const telefones = Array.from($('#e-phones-list').querySelectorAll('.e-phone-input'))
+    .map((inp) => inp.value.trim())
+    .filter(Boolean)
+    .slice(0, 3);
+
+  const contatosEmergencia = Array.from($('#e-emg-list').querySelectorAll('.emergency-row'))
+    .map((row) => {
+      const selVal = row.querySelector('.e-emg-rel').value;
+      const relacao = selVal === 'Outro' ? row.querySelector('.e-emg-rel-custom').value.trim() || 'Outro' : selVal;
+      return {
+        nome: row.querySelector('.e-emg-nome').value.trim(),
+        relacao,
+        telefone: row.querySelector('.e-emg-tel').value.trim(),
+      };
+    })
+    .filter((c) => c.nome || c.telefone)
+    .slice(0, 3);
+
   const redes = Array.from($('#e-social-list').querySelectorAll('.social-builder-row'))
     .map((row) => ({
       plataforma: row.querySelector('.sb-plat').value,
@@ -165,6 +304,18 @@ function collectFormState() {
       url: row.querySelector('.sb-url').value.trim(),
     }))
     .filter((r) => r.url);
+
+  const mostrarCampos = {
+    nome: $('#e-vis-nome').checked,
+    nome_popular: $('#e-vis-nome-popular').checked,
+    categoria: $('#e-vis-categoria').checked,
+    email: $('#e-vis-email').checked,
+    profissao: $('#e-vis-profissao').checked,
+    cidade: $('#e-vis-cidade').checked,
+    uf: $('#e-vis-uf').checked,
+    tipagem_sanguinea: $('#e-vis-sangue').checked,
+    endereco: $('#e-vis-endereco').checked,
+  };
 
   return {
     slug: currentTag.slug,
@@ -174,23 +325,27 @@ function collectFormState() {
     foto_url: fotoUrl,
     nome: $('#e-nome').value,
     nome_popular: $('#e-nome-popular').value,
-    telefone: $('#e-telefone').value,
+    pais: selectedCountry.code,
+    ddi: selectedCountry.ddi,
+    telefone: telefones[0] || '',
+    telefones,
     email: $('#e-email').value,
     cidade: $('#e-cidade').value,
     uf: $('#e-uf').value,
-    data_nascimento: $('#e-nascimento').value || null,
     profissao: $('#e-profissao').value,
     tipagem_sanguinea: $('#e-sangue').value,
-    contato_emergencia_nome: $('#e-emg-nome').value,
-    contato_emergencia_telefone: $('#e-emg-tel').value,
+    contato_emergencia_nome: contatosEmergencia[0]?.nome || '',
+    contato_emergencia_telefone: contatosEmergencia[0]?.telefone || '',
+    contatos_emergencia: contatosEmergencia,
     cuidados_especiais: $('#e-cuidados').value,
     endereco_completo: $('#e-endereco').value,
     redes_sociais: redes,
+    mostrar_campos: mostrarCampos,
     ativo: $('#e-ativo').checked,
     modo_perdido: $('#e-modo-perdido').checked,
     mensagem_perdido: $('#e-mensagem-perdido').value,
-    mostrar_endereco: $('#e-mostrar-endereco').checked,
-    mostrar_email: $('#e-mostrar-email').checked,
+    mostrar_endereco: mostrarCampos.endereco,
+    mostrar_email: mostrarCampos.email,
   };
 }
 

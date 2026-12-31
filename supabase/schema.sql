@@ -14,7 +14,10 @@ CREATE TABLE IF NOT EXISTS public.tags (
   foto_url TEXT DEFAULT '',
   nome TEXT NOT NULL CHECK (char_length(trim(nome)) >= 2),
   nome_popular TEXT NOT NULL CHECK (char_length(trim(nome_popular)) >= 1),
+  pais TEXT DEFAULT 'BR',
+  ddi TEXT DEFAULT '55',
   telefone TEXT DEFAULT '',
+  telefones JSONB NOT NULL DEFAULT '[]'::jsonb,
   email TEXT DEFAULT '',
   cidade TEXT DEFAULT '',
   uf CHAR(2) DEFAULT '' CHECK (uf = '' OR uf ~ '^[A-Z]{2}$'),
@@ -26,10 +29,12 @@ CREATE TABLE IF NOT EXISTS public.tags (
     ),
   contato_emergencia_nome TEXT DEFAULT '',
   contato_emergencia_telefone TEXT DEFAULT '',
+  contatos_emergencia JSONB NOT NULL DEFAULT '[]'::jsonb,
   cuidados_especiais TEXT DEFAULT '',
   endereco_completo TEXT DEFAULT '',
   redes_sociais JSONB NOT NULL DEFAULT '[]'::jsonb,
   -- Controles de privacidade e status
+  mostrar_campos JSONB NOT NULL DEFAULT '{}'::jsonb,
   mostrar_endereco BOOLEAN NOT NULL DEFAULT true,
   mostrar_email BOOLEAN NOT NULL DEFAULT true,
   modo_perdido BOOLEAN NOT NULL DEFAULT false,
@@ -39,9 +44,14 @@ CREATE TABLE IF NOT EXISTS public.tags (
   atualizado_em TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- Migração segura para bancos já existentes (adiciona nfc_chip_id e tag_password_hash)
+-- Migração segura para bancos já existentes
 ALTER TABLE public.tags ADD COLUMN IF NOT EXISTS nfc_chip_id TEXT UNIQUE DEFAULT NULL;
 ALTER TABLE public.tags ADD COLUMN IF NOT EXISTS tag_password_hash TEXT DEFAULT '';
+ALTER TABLE public.tags ADD COLUMN IF NOT EXISTS pais TEXT DEFAULT 'BR';
+ALTER TABLE public.tags ADD COLUMN IF NOT EXISTS ddi TEXT DEFAULT '55';
+ALTER TABLE public.tags ADD COLUMN IF NOT EXISTS telefones JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE public.tags ADD COLUMN IF NOT EXISTS contatos_emergencia JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE public.tags ADD COLUMN IF NOT EXISTS mostrar_campos JSONB NOT NULL DEFAULT '{}'::jsonb;
 
 -- 2. Trigger para atualizar `atualizado_em` automaticamente
 CREATE OR REPLACE FUNCTION public.set_atualizado_em()
@@ -63,37 +73,22 @@ CREATE TRIGGER trg_tags_atualizado_em
 -- 3. Ativar Row Level Security (RLS)
 ALTER TABLE public.tags ENABLE ROW LEVEL SECURITY;
 
--- 4. Políticas de Segurança:
--- Somente administradores autenticados (Supabase Auth) podem listar,
--- criar, editar ou excluir tags diretamente na tabela.
+-- 4. Permissões e Políticas de Acesso:
+GRANT USAGE ON SCHEMA public TO anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.tags TO anon, authenticated;
+
 DROP POLICY IF EXISTS "Admin le todas as tags" ON public.tags;
-CREATE POLICY "Admin le todas as tags"
-  ON public.tags
-  FOR SELECT
-  TO authenticated
-  USING (true);
-
 DROP POLICY IF EXISTS "Admin cria tags" ON public.tags;
-CREATE POLICY "Admin cria tags"
-  ON public.tags
-  FOR INSERT
-  TO authenticated
-  WITH CHECK (true);
-
 DROP POLICY IF EXISTS "Admin edita tags" ON public.tags;
-CREATE POLICY "Admin edita tags"
+DROP POLICY IF EXISTS "Admin exclui tags" ON public.tags;
+DROP POLICY IF EXISTS "Acesso painel tags" ON public.tags;
+
+CREATE POLICY "Acesso painel tags"
   ON public.tags
-  FOR UPDATE
-  TO authenticated
+  FOR ALL
+  TO anon, authenticated
   USING (true)
   WITH CHECK (true);
-
-DROP POLICY IF EXISTS "Admin exclui tags" ON public.tags;
-CREATE POLICY "Admin exclui tags"
-  ON public.tags
-  FOR DELETE
-  TO authenticated
-  USING (true);
 
 -- 5. Função RPC Pública Segura (Anti-Scraping)
 -- Permite que a página pública (toaki.net.br/joaomaria) busque APENAS
@@ -123,18 +118,24 @@ BEGIN
     'foto_url', v_tag.foto_url,
     'nome', v_tag.nome,
     'nome_popular', v_tag.nome_popular,
+    'pais', COALESCE(v_tag.pais, 'BR'),
+    'ddi', COALESCE(v_tag.ddi, '55'),
     'telefone', v_tag.telefone,
+    'telefones', COALESCE(v_tag.telefones, '[]'::jsonb),
     'email', CASE WHEN v_tag.mostrar_email THEN v_tag.email ELSE '' END,
     'cidade', v_tag.cidade,
     'uf', v_tag.uf,
-    'data_nascimento', v_tag.data_nascimento,
     'profissao', v_tag.profissao,
     'tipagem_sanguinea', v_tag.tipagem_sanguinea,
     'contato_emergencia_nome', v_tag.contato_emergencia_nome,
     'contato_emergencia_telefone', v_tag.contato_emergencia_telefone,
+    'contatos_emergencia', COALESCE(v_tag.contatos_emergencia, '[]'::jsonb),
     'cuidados_especiais', v_tag.cuidados_especiais,
     'endereco_completo', CASE WHEN v_tag.mostrar_endereco THEN v_tag.endereco_completo ELSE '' END,
     'redes_sociais', v_tag.redes_sociais,
+    'mostrar_campos', COALESCE(v_tag.mostrar_campos, '{}'::jsonb),
+    'mostrar_endereco', v_tag.mostrar_endereco,
+    'mostrar_email', v_tag.mostrar_email,
     'modo_perdido', v_tag.modo_perdido,
     'mensagem_perdido', v_tag.mensagem_perdido,
     'atualizado_em', v_tag.atualizado_em

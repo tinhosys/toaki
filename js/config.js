@@ -11,7 +11,7 @@
  */
 export const CONFIG = {
   // Controle de versão exibido no sistema (1.001, 1.002, ...)
-  APP_VERSION: '1.012',
+  APP_VERSION: '1.013',
 
   // Domínio base gravado nas tags NFC (sem barra no final)
   BASE_URL: 'https://toaki.net.br',

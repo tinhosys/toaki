@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=1.010" />
+  <link rel="stylesheet" href="css/styles.css?v=1.013" />
   <!-- Supabase JS v2 (carregado para modo produção) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -50,7 +50,7 @@
         <div id="login-error" class="col-12 hidden" style="color:#b91c1c;font-size:0.85rem;font-weight:600;text-align:center;"></div>
       </form>
       <div class="auth-footer-bar">
-        <span class="footer-version" style="margin:0;" data-app-version>Versão 1.012</span>
+        <span class="footer-version" style="margin:0;" data-app-version>Versão 1.013</span>
         <button type="button" class="btn btn-secondary btn-sm" id="btn-temp-enter" style="font-size:0.75rem;padding:5px 12px;">Entrar</button>
       </div>
     </div>
@@ -63,9 +63,8 @@
     <header class="topbar">
       <div class="topbar-inner">
         <div style="display:flex;align-items:center;gap:12px;">
-          <a href="index.html" class="brand-logo">
+          <a href="index.html" class="brand-logo" title="TôAki NFC">
             <img src="assets/logo-toaki.png" alt="Logo TôAki NFC" class="brand-logo-img" />
-            <span>TôAki</span>
           </a>
           <span id="header-mode-pill" class="mode-pill demo">Modo Demo</span>
         </div>
@@ -116,8 +115,8 @@
             <div class="nfc-led-group">
               <span class="nfc-led" id="c-nfc-led" title="Status da Tag NFC"></span>
               <div>
-                <strong id="c-nfc-status-title" style="display:block;font-size:0.9rem;">Aguardando leitura da tag NFC</strong>
-                <span id="c-nfc-status-desc" class="field-hint">Aproxime a tag NFC para verificar se está livre (verde) ou ocupada (vermelho).</span>
+                <strong id="c-nfc-status-title" style="display:block;font-size:0.92rem;">Aguardando leitura da tag NFC</strong>
+                <span id="c-nfc-status-desc" class="field-hint hidden"></span>
               </div>
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -129,15 +128,24 @@
 
           <!-- Identificação & Chave Primária -->
           <div class="field col-4">
-            <label for="c-nome">Nome Completo *</label>
+            <div class="field-head">
+              <label for="c-nome">Nome Completo *</label>
+              <label class="vis-check" title="Exibir na página da tag"><input type="checkbox" id="c-vis-nome" checked /> Exibir</label>
+            </div>
             <input type="text" id="c-nome" required placeholder="Ex: João Maria da Silva" />
           </div>
           <div class="field col-4">
-            <label for="c-nome-popular">Nome Popular / Apelido *</label>
+            <div class="field-head">
+              <label for="c-nome-popular">Nome Popular / Apelido *</label>
+              <label class="vis-check" title="Exibir na página da tag"><input type="checkbox" id="c-vis-nome-popular" checked /> Exibir</label>
+            </div>
             <input type="text" id="c-nome-popular" required placeholder="Ex: João Maria, Thor 🐶, Luquinhas" />
           </div>
           <div class="field col-4">
-            <label for="c-categoria">Tipo de Uso (Chaveiro 3D)</label>
+            <div class="field-head">
+              <label for="c-categoria">Tipo de Uso (Chaveiro 3D)</label>
+              <label class="vis-check" title="Exibir selo da categoria"><input type="checkbox" id="c-vis-categoria" checked /> Exibir</label>
+            </div>
             <select id="c-categoria">
               <option value="chaveiro">🔑 Chaveiro / Objeto</option>
               <option value="pet">🐾 Pet / Coleira</option>
@@ -173,35 +181,58 @@
           </div>
 
           <!-- Contato e Dados Pessoais -->
-          <div class="section-divider">📱 Contato e Dados Pessoais</div>
+          <div class="section-divider">📱 País, Telefones (até 3) e Dados Pessoais</div>
 
           <div class="field col-4">
-            <label for="c-telefone">Telefone / WhatsApp *</label>
-            <input type="tel" id="c-telefone" required placeholder="(00) 0 0000-0000" maxlength="16" inputmode="numeric" />
+            <label for="c-pais">País / DDI *</label>
+            <div class="country-select-wrap">
+              <img id="c-pais-flag" class="country-flag-img" src="https://flagcdn.com/24x18/br.png" alt="Bandeira" />
+              <select id="c-pais"></select>
+            </div>
           </div>
-          <div class="field col-4">
-            <label for="c-email">E-mail</label>
+
+          <div class="field col-8">
+            <div class="field-head">
+              <label>Telefones / WhatsApp * (máx. 3)</label>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-c-add-phone">➕ Adicionar Telefone</button>
+            </div>
+            <div id="c-phones-list" class="multi-list"></div>
+          </div>
+
+          <div class="field col-6">
+            <div class="field-head">
+              <label for="c-email">E-mail</label>
+              <label class="vis-check" title="Exibir na página da tag"><input type="checkbox" id="c-vis-email" checked /> Exibir</label>
+            </div>
             <input type="email" id="c-email" placeholder="nome@email.com" />
           </div>
-          <div class="field col-4">
-            <label for="c-profissao">Profissão / Descrição</label>
+          <div class="field col-6">
+            <div class="field-head">
+              <label for="c-profissao">Profissão / Descrição</label>
+              <label class="vis-check" title="Exibir na página da tag"><input type="checkbox" id="c-vis-profissao" checked /> Exibir</label>
+            </div>
             <input type="text" id="c-profissao" placeholder="Ex: Engenheiro, Estudante, Cão dócil" />
           </div>
 
-          <div class="field col-3">
-            <label for="c-cidade">Cidade</label>
+          <div class="field col-4">
+            <div class="field-head">
+              <label for="c-cidade">Cidade</label>
+              <label class="vis-check" title="Exibir na página da tag"><input type="checkbox" id="c-vis-cidade" checked /> Exibir</label>
+            </div>
             <input type="text" id="c-cidade" placeholder="Ex: São Paulo" />
           </div>
-          <div class="field col-3">
-            <label for="c-uf">UF</label>
+          <div class="field col-4">
+            <div class="field-head">
+              <label for="c-uf">UF</label>
+              <label class="vis-check" title="Exibir na página da tag"><input type="checkbox" id="c-vis-uf" checked /> Exibir</label>
+            </div>
             <input type="text" id="c-uf" maxlength="2" placeholder="SP" style="text-transform:uppercase;" />
           </div>
-          <div class="field col-3">
-            <label for="c-nascimento">Data de Nascimento</label>
-            <input type="date" id="c-nascimento" />
-          </div>
-          <div class="field col-3">
-            <label for="c-sangue">Tipagem Sanguínea</label>
+          <div class="field col-4">
+            <div class="field-head">
+              <label for="c-sangue">Tipagem Sanguínea</label>
+              <label class="vis-check" title="Exibir na página da tag"><input type="checkbox" id="c-vis-sangue" checked /> Exibir</label>
+            </div>
             <select id="c-sangue">
               <option value="">Não informado</option>
               <option value="A+">A+</option>
@@ -216,21 +247,24 @@
           </div>
 
           <div class="field col-12">
-            <label for="c-endereco">Endereço Completo</label>
+            <div class="field-head">
+              <label for="c-endereco">Endereço Completo</label>
+              <label class="vis-check" title="Exibir na página da tag"><input type="checkbox" id="c-vis-endereco" checked /> Exibir</label>
+            </div>
             <input type="text" id="c-endereco" placeholder="Rua, número, complemento, bairro, cidade - UF, CEP" />
           </div>
 
           <!-- Emergência e Cuidados Especiais -->
-          <div class="section-divider">🚨 Emergência e Cuidados Especiais</div>
+          <div class="section-divider">🚨 Contatos de Emergência (até 3) e Cuidados Especiais</div>
 
-          <div class="field col-6">
-            <label for="c-emg-nome">Nome do Contato de Emergência</label>
-            <input type="text" id="c-emg-nome" placeholder="Ex: Maria Silva (Mãe / Tutora)" />
+          <div class="field col-12">
+            <div class="field-head">
+              <label>Contatos de Emergência (Nome, Relação e Telefone — máx. 3)</label>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-c-add-emg">➕ Adicionar Emergência</button>
+            </div>
+            <div id="c-emg-list" class="multi-list"></div>
           </div>
-          <div class="field col-6">
-            <label for="c-emg-tel">Telefone de Emergência (Ligação / WhatsApp)</label>
-            <input type="tel" id="c-emg-tel" placeholder="(00) 0 0000-0000" maxlength="16" inputmode="numeric" />
-          </div>
+
           <div class="field col-12">
             <label for="c-cuidados">Cuidados Especiais / Observações</label>
             <textarea id="c-cuidados" placeholder="Alergias, medicamentos, instruções caso o pet/criança/chave seja encontrado..."></textarea>
@@ -261,24 +295,6 @@
               <input type="password" id="c-tag-pass-confirm" required minlength="4" placeholder="Repita a senha da tag" autocomplete="new-password" />
               <button type="button" class="btn-eye" data-toggle-pass="c-tag-pass-confirm" aria-label="Mostrar confirmação">👁️</button>
             </div>
-          </div>
-          <div class="col-6">
-            <label class="toggle-row">
-              <div>
-                <strong>Exibir Endereço na página NFC</strong>
-                <span>Desative se preferir ocultar o endereço completo (ex: mochila escolar).</span>
-              </div>
-              <input type="checkbox" id="c-mostrar-endereco" checked />
-            </label>
-          </div>
-          <div class="col-6">
-            <label class="toggle-row">
-              <div>
-                <strong>Exibir E-mail na página NFC</strong>
-                <span>Mostra link clicável de e-mail na página pública.</span>
-              </div>
-              <input type="checkbox" id="c-mostrar-email" checked />
-            </label>
           </div>
 
           <div class="col-12" style="display:flex;justify-content:flex-end;gap:10px;margin-top:8px;">
@@ -424,6 +440,6 @@
 
   <div id="toast" class="toast"></div>
 
-  <script type="module" src="js/admin.js?v=1.010"></script>
+  <script type="module" src="js/admin.js?v=1.013"></script>
 </body>
 </html>
