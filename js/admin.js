@@ -92,6 +92,23 @@ $('#login-form').addEventListener('submit', async (e) => {
   }
 });
 
+// Botões "olho" para mostrar/ocultar senha
+document.querySelectorAll('[data-toggle-pass]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const input = document.getElementById(btn.dataset.togglePass);
+    if (!input) return;
+    const isPass = input.type === 'password';
+    input.type = isPass ? 'text' : 'password';
+    btn.textContent = isPass ? '🙈' : '👁️';
+  });
+});
+
+// Botão provisório "Entrar" (para ajustes internos)
+$('#btn-temp-enter')?.addEventListener('click', () => {
+  auth.enterTempPreview();
+  showAdmin();
+});
+
 $('#btn-bio-login').addEventListener('click', async () => {
   const errEl = $('#login-error');
   errEl.classList.add('hidden');

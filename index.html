@@ -20,15 +20,19 @@
     <div class="auth-card">
       <div style="display:flex;flex-direction:column;align-items:center;text-align:center;">
         <img src="assets/logo-toaki.png" alt="Logo TôAki NFC" class="auth-logo-img" style="width:92px;height:92px;margin-bottom:14px;" />
+        <h1 style="margin:0 0 4px;font-size:1.3rem;font-weight:800;color:var(--text);">Acesso restrito</h1>
         <p class="auth-subtitle" style="margin:0 0 22px;">
-          Área protegida por senha para gerenciar suas tags NFC.
+          Gerenciamento de suas TAG NFC
         </p>
       </div>
 
       <form id="login-form" class="form-grid" autocomplete="off">
         <div class="field col-12">
           <label for="login-password">Senha de Acesso</label>
-          <input type="password" id="login-password" required placeholder="Digite sua senha" autocomplete="current-password" inputmode="text" />
+          <div class="password-wrap">
+            <input type="password" id="login-password" required placeholder="Digite sua senha" autocomplete="current-password" inputmode="text" />
+            <button type="button" class="btn-eye" data-toggle-pass="login-password" aria-label="Mostrar ou ocultar senha" title="Mostrar/ocultar senha">👁️</button>
+          </div>
         </div>
         <div class="col-12">
           <button type="submit" class="btn btn-primary btn-lg btn-block" id="btn-login">
@@ -42,7 +46,11 @@
         </div>
         <div id="login-error" class="col-12 hidden" style="color:#b91c1c;font-size:0.85rem;font-weight:600;text-align:center;"></div>
       </form>
-      <div class="footer-version" data-app-version></div>
+      <div class="auth-footer-bar">
+        <span style="width:68px;"></span>
+        <span class="footer-version" style="margin:0;" data-app-version></span>
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-temp-enter" style="font-size:0.75rem;padding:5px 10px;">Entrar</button>
+      </div>
     </div>
   </section>
 
