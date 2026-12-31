@@ -10,6 +10,9 @@ import { isValidSlug, normalizeSlug, sanitizeUrl, sha256Hex } from './security.j
 
 const DEMO_STORAGE_KEY = 'toaki_tags_v1';
 const DEMO_SESSION_KEY = 'toaki_demo_session_v1';
+const DEMO_PIN_HASH_KEY = 'toaki_demo_pin_hash_v1';
+const UNLOCKED_SESSION_KEY = 'toaki_unlocked_v1';
+const BIO_CRED_KEY = 'toaki_bio_cred_v1';
 
 let supabaseClient = null;
 
@@ -189,8 +192,24 @@ function prepareTagPayload(data) {
 }
 
 // ============================================================
-// AUTENTICAÇÃO (Área Administrativa)
+// AUTENTICAÇÃO (Somente Senha + Troca de Senha + Biometria Mobile)
 // ============================================================
+
+function toBase64Url(buffer) {
+  const bytes = new Uint8Array(buffer);
+  let str = '';
+  for (const b of bytes) str += String.fromCharCode(b);
+  return btoa(str).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function fromBase64Url(str) {
+  const pad = '='.repeat((4 - (str.length % 4)) % 4);
+  const b64 = (str + pad).replace(/-/g, '+').replace(/_/g, '/');
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
 
 export const auth = {
   isSupabaseMode() {
@@ -201,46 +220,178 @@ export const auth = {
     const sb = getSupabase();
     if (sb) {
       const { data } = await sb.auth.getSession();
-      return data.session;
+      if (!data.session) return null;
+      // Exige desbloqueio (senha ou biometria) ao abrir nova aba/sessão
+      if (sessionStorage.getItem(UNLOCKED_SESSION_KEY) === '1') {
+        return data.session;
+      }
+      return null;
     }
     const demo = sessionStorage.getItem(DEMO_SESSION_KEY);
     if (demo) return JSON.parse(demo);
-    if (CONFIG.DEMO_AUTO_LOGIN && sessionStorage.getItem('toaki_demo_logged_out') !== '1') {
-      const autoSession = { user: { email: 'admin@toaki.net.br' }, mode: 'demo' };
-      sessionStorage.setItem(DEMO_SESSION_KEY, JSON.stringify(autoSession));
-      return autoSession;
-    }
     return null;
   },
 
-  async signIn({ email, password }) {
+  async hasPersistedSession() {
     const sb = getSupabase();
     if (sb) {
-      const { data, error } = await sb.auth.signInWithPassword({ email, password });
-      if (error) throw new Error('E-mail ou senha inválidos.');
-      return data.session;
+      const { data } = await sb.auth.getSession();
+      return Boolean(data.session);
+    }
+    return true;
+  },
+
+  async signIn({ password }) {
+    const rawPass = String(password || '').trim();
+    if (!rawPass) throw new Error('Digite a senha de acesso.');
+
+    const sb = getSupabase();
+    if (sb) {
+      const email = CONFIG.ADMIN_EMAIL;
+      const prefixed = `${CONFIG.PASSWORD_PREFIX}${rawPass}`;
+
+      // Tenta primeiro com o prefixo padrão (ex: "0000" -> "toaki#0000")
+      let res = await sb.auth.signInWithPassword({ email, password: prefixed });
+      if (res.error) {
+        // Fallback: permite entrar com a senha original cadastrada no Supabase
+        res = await sb.auth.signInWithPassword({ email, password: rawPass });
+      }
+      if (res.error) {
+        throw new Error('Senha incorreta.');
+      }
+      sessionStorage.setItem(UNLOCKED_SESSION_KEY, '1');
+      return res.data.session;
     }
 
-    // Modo demo: valida hash SHA-256 da senha
-    const hash = await sha256Hex(password || '');
-    // Fallback amigável caso o usuário use a senha padrão configurada
-    const expectedHash = await sha256Hex(CONFIG.DEMO_PASSWORD_HINT);
-    if (hash !== CONFIG.DEMO_PASSWORD_HASH && hash !== expectedHash) {
-      throw new Error('Senha incorreta. (Dica no modo demo: ' + CONFIG.DEMO_PASSWORD_HINT + ')');
+    // Modo demo: valida hash SHA-256 (padrão "0000")
+    const storedHash = localStorage.getItem(DEMO_PIN_HASH_KEY) || (await sha256Hex(CONFIG.DEFAULT_PIN));
+    const enteredHash = await sha256Hex(rawPass);
+    if (enteredHash !== storedHash) {
+      throw new Error('Senha incorreta.');
     }
-    const session = { user: { email: email || 'admin@toaki.net.br' }, mode: 'demo' };
-    sessionStorage.removeItem('toaki_demo_logged_out');
+    const session = { user: { email: CONFIG.ADMIN_EMAIL }, mode: 'demo' };
     sessionStorage.setItem(DEMO_SESSION_KEY, JSON.stringify(session));
+    sessionStorage.setItem(UNLOCKED_SESSION_KEY, '1');
     return session;
   },
 
-  async signOut() {
+  async changePassword({ currentPassword, newPassword }) {
+    const cur = String(currentPassword || '').trim();
+    const next = String(newPassword || '').trim();
+    if (next.length < 4) {
+      throw new Error('A nova senha deve ter pelo menos 4 caracteres.');
+    }
+
     const sb = getSupabase();
     if (sb) {
-      await sb.auth.signOut();
+      // Valida a senha atual antes de alterar
+      await this.signIn({ password: cur });
+      const { error } = await sb.auth.updateUser({
+        password: `${CONFIG.PASSWORD_PREFIX}${next}`,
+      });
+      if (error) throw new Error(error.message || 'Não foi possível alterar a senha.');
+      return true;
     }
+
+    const storedHash = localStorage.getItem(DEMO_PIN_HASH_KEY) || (await sha256Hex(CONFIG.DEFAULT_PIN));
+    if ((await sha256Hex(cur)) !== storedHash) {
+      throw new Error('Senha atual incorreta.');
+    }
+    localStorage.setItem(DEMO_PIN_HASH_KEY, await sha256Hex(next));
+    return true;
+  },
+
+  async isBiometricSupported() {
+    try {
+      if (!window.PublicKeyCredential || !navigator.credentials) return false;
+      return await window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+    } catch {
+      return false;
+    }
+  },
+
+  isBiometricEnabled() {
+    return Boolean(localStorage.getItem(BIO_CRED_KEY));
+  },
+
+  async enableBiometric() {
+    const supported = await this.isBiometricSupported();
+    if (!supported) {
+      throw new Error('Este dispositivo/navegador não suporta biometria (Digital / Face ID).');
+    }
+    const challenge = crypto.getRandomValues(new Uint8Array(32));
+    const userId = crypto.getRandomValues(new Uint8Array(16));
+    const cred = await navigator.credentials.create({
+      publicKey: {
+        challenge,
+        rp: { name: 'TôAki NFC', id: window.location.hostname },
+        user: {
+          id: userId,
+          name: CONFIG.ADMIN_EMAIL,
+          displayName: 'Administrador TôAki',
+        },
+        pubKeyCredParams: [
+          { type: 'public-key', alg: -7 },
+          { type: 'public-key', alg: -257 },
+        ],
+        authenticatorSelection: {
+          authenticatorAttachment: 'platform',
+          userVerification: 'required',
+        },
+        timeout: 60000,
+      },
+    });
+    if (!cred) throw new Error('Cadastro de biometria cancelado.');
+    localStorage.setItem(BIO_CRED_KEY, toBase64Url(cred.rawId));
+    return true;
+  },
+
+  disableBiometric() {
+    localStorage.removeItem(BIO_CRED_KEY);
+  },
+
+  async signInWithBiometric() {
+    const credId = localStorage.getItem(BIO_CRED_KEY);
+    if (!credId) {
+      throw new Error('Biometria ainda não ativada neste aparelho.');
+    }
+    const hasSession = await this.hasPersistedSession();
+    if (!hasSession) {
+      throw new Error('Entre com a senha uma vez neste aparelho para reativar a sessão.');
+    }
+    const challenge = crypto.getRandomValues(new Uint8Array(32));
+    const assertion = await navigator.credentials.get({
+      publicKey: {
+        challenge,
+        rpId: window.location.hostname,
+        allowCredentials: [
+          { type: 'public-key', id: fromBase64Url(credId) },
+        ],
+        userVerification: 'required',
+        timeout: 60000,
+      },
+    });
+    if (!assertion) throw new Error('Verificação biométrica cancelada.');
+
+    sessionStorage.setItem(UNLOCKED_SESSION_KEY, '1');
+    if (!isSupabaseConfigured()) {
+      const session = { user: { email: CONFIG.ADMIN_EMAIL }, mode: 'demo' };
+      sessionStorage.setItem(DEMO_SESSION_KEY, JSON.stringify(session));
+      return session;
+    }
+    const sb = getSupabase();
+    const { data } = await sb.auth.getSession();
+    return data.session;
+  },
+
+  async signOut() {
+    // Mantém refresh_token se biometria estiver ativa para permitir reentrada rápida por digital/Face ID
+    sessionStorage.removeItem(UNLOCKED_SESSION_KEY);
     sessionStorage.removeItem(DEMO_SESSION_KEY);
-    sessionStorage.setItem('toaki_demo_logged_out', '1');
+    if (!this.isBiometricEnabled()) {
+      const sb = getSupabase();
+      if (sb) await sb.auth.signOut();
+    }
   },
 };
 

@@ -42,18 +42,8 @@ async function initAuth() {
   const modeText = isProd ? '🟢 Supabase Conectado' : '🟡 Modo Demo Local';
   const modeClass = isProd ? 'mode-pill prod' : 'mode-pill demo';
 
-  $('#auth-mode-pill').textContent = modeText;
-  $('#auth-mode-pill').className = modeClass;
   $('#header-mode-pill').textContent = modeText;
   $('#header-mode-pill').className = modeClass;
-
-  if (!isProd) {
-    $('#login-email-group').classList.add('hidden');
-    $('#login-hint').textContent = `Modo demonstração ativo. Senha padrão: ${CONFIG.DEMO_PASSWORD_HINT}`;
-  } else {
-    $('#login-email').required = true;
-    $('#login-hint').textContent = 'Autenticação segura via Supabase Auth.';
-  }
 
   $('#c-base-prefix').textContent = CONFIG.BASE_URL.replace(/^https?:\/\//, '') + '/';
   document.querySelectorAll('[data-app-version]').forEach((el) => {
@@ -61,6 +51,14 @@ async function initAuth() {
   });
   attachPhoneMask($('#c-telefone'));
   attachPhoneMask($('#c-emg-tel'));
+
+  // Mostra botão de biometria se suportado, ativado e com sessão persistida
+  const bioSupported = await auth.isBiometricSupported();
+  const bioEnabled = auth.isBiometricEnabled();
+  const hasPersisted = await auth.hasPersistedSession();
+  if (bioSupported && bioEnabled && hasPersisted) {
+    $('#bio-login-wrap').classList.remove('hidden');
+  }
 
   const session = await auth.getSession();
   if (session) {
@@ -81,16 +79,103 @@ $('#login-form').addEventListener('submit', async (e) => {
 
   try {
     await auth.signIn({
-      email: $('#login-email').value.trim(),
       password: $('#login-password').value,
     });
+    $('#login-password').value = '';
     showAdmin();
   } catch (err) {
-    errEl.textContent = err.message || 'Falha ao autenticar.';
+    errEl.textContent = err.message || 'Senha incorreta.';
     errEl.classList.remove('hidden');
   } finally {
     btn.disabled = false;
     btn.textContent = '🔐 Entrar no Painel';
+  }
+});
+
+$('#btn-bio-login').addEventListener('click', async () => {
+  const errEl = $('#login-error');
+  errEl.classList.add('hidden');
+  try {
+    await auth.signInWithBiometric();
+    showAdmin();
+  } catch (err) {
+    errEl.textContent = err.message || 'Falha na biometria.';
+    errEl.classList.remove('hidden');
+  }
+});
+
+// Modal Senha & Biometria
+async function refreshBioModalState() {
+  const supported = await auth.isBiometricSupported();
+  const enabled = auth.isBiometricEnabled();
+  const btn = $('#btn-toggle-bio');
+  const text = $('#bio-status-text');
+
+  if (!supported) {
+    btn.disabled = true;
+    btn.textContent = 'Indisponível';
+    text.textContent = 'Disponível em celulares/aparelhos com Digital ou Face ID (HTTPS).';
+    return;
+  }
+  btn.disabled = false;
+  if (enabled) {
+    btn.textContent = 'Desativar';
+    btn.className = 'btn btn-danger-soft btn-sm';
+    text.textContent = '✅ Biometria ativa neste aparelho.';
+  } else {
+    btn.textContent = 'Ativar';
+    btn.className = 'btn btn-primary btn-sm';
+    text.textContent = 'Toque para cadastrar sua digital ou Face ID neste aparelho.';
+  }
+}
+
+$('#btn-open-security').addEventListener('click', async () => {
+  await refreshBioModalState();
+  $('#security-modal').classList.remove('hidden');
+});
+
+$('#btn-close-security').addEventListener('click', () => $('#security-modal').classList.add('hidden'));
+$('#security-modal').addEventListener('click', (e) => {
+  if (e.target.id === 'security-modal') $('#security-modal').classList.add('hidden');
+});
+
+$('#change-password-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const cur = $('#sec-cur-pass').value;
+  const next = $('#sec-new-pass').value;
+  const confirmPass = $('#sec-confirm-pass').value;
+  if (next !== confirmPass) {
+    showToast('A confirmação da nova senha não confere.');
+    return;
+  }
+  const btn = $('#btn-save-password');
+  btn.disabled = true;
+  btn.textContent = 'Salvando...';
+  try {
+    await auth.changePassword({ currentPassword: cur, newPassword: next });
+    e.target.reset();
+    showToast('Senha alterada com sucesso!');
+    $('#security-modal').classList.add('hidden');
+  } catch (err) {
+    showToast(err.message || 'Erro ao alterar senha.');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '💾 Alterar Senha de Acesso';
+  }
+});
+
+$('#btn-toggle-bio').addEventListener('click', async () => {
+  try {
+    if (auth.isBiometricEnabled()) {
+      auth.disableBiometric();
+      showToast('Biometria desativada neste aparelho.');
+    } else {
+      await auth.enableBiometric();
+      showToast('Biometria ativada com sucesso!');
+    }
+    await refreshBioModalState();
+  } catch (err) {
+    showToast(err.message || 'Não foi possível configurar biometria.');
   }
 });
 
