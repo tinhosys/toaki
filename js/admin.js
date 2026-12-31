@@ -1,5 +1,5 @@
-import { CONFIG } from './config.js?v=1.016';
-import { auth, db } from './db.js?v=1.016';
+import { CONFIG } from './config.js?v=1.017';
+import { auth, db } from './db.js?v=1.017';
 import {
   CATEGORIES,
   EMERGENCY_RELATIONS,
@@ -13,8 +13,8 @@ import {
   getFlagImageUrl,
   maskPhoneInputValue,
   normalizeSlug,
-} from './security.js?v=1.016';
-import { downloadStaticTagHtml } from './static-export.js?v=1.016';
+} from './security.js?v=1.017';
+import { downloadStaticTagHtml } from './static-export.js?v=1.017';
 
 // Estado em memória
 let allTags = [];
@@ -463,7 +463,7 @@ function setNfcLedStatus(mode, title, desc, chipId = '') {
   }
 }
 
-async function processScannedNfcChip(serialNumber, hasNdefData) {
+async function processScannedNfcChip(serialNumber, hasNdefData, details = null) {
   const chipId = String(serialNumber || '').trim().toUpperCase();
   if (!chipId) return;
 
@@ -474,13 +474,32 @@ async function processScannedNfcChip(serialNumber, hasNdefData) {
     linkedTag = null;
   }
 
-  const occupied = Boolean(hasNdefData || linkedTag);
-  scannedChipState = { id: chipId, hasData: occupied, linkedTag };
+  // Exibe detalhes estilo NFC Tools (Modelo, Memória, Proteção por Senha, Conteúdo)
+  const detailsEl = $('#c-nfc-details');
+  if (detailsEl && details) {
+    const pills = [
+      details.model ? `<span class="meta-chip">💾 ${escapeHtml(details.model)}</span>` : '',
+      details.maxSize ? `<span class="meta-chip">📏 ${escapeHtml(details.usedSize || 0)} / ${escapeHtml(details.maxSize)} bytes</span>` : '',
+      `<span class="meta-chip">${details.passwordProtected ? '🔒 Chip protegido por senha' : '🔓 Sem senha no chip'}</span>`,
+      details.recordText ? `<span class="meta-chip">🔗 ${escapeHtml(details.recordText)}</span>` : '',
+    ].filter(Boolean);
+    if (pills.length) {
+      detailsEl.innerHTML = pills.join('');
+      detailsEl.classList.remove('hidden');
+    }
+  } else if (detailsEl) {
+    detailsEl.classList.add('hidden');
+  }
+
+  const occupied = Boolean(hasNdefData || linkedTag || details?.passwordProtected);
+  scannedChipState = { id: chipId, hasData: occupied, linkedTag, details };
 
   if (occupied) {
     const info = linkedTag
       ? `Tag vinculada a "/${linkedTag.slug}" (${linkedTag.nome_popular}).`
-      : 'O chip NFC já contém dados gravados.';
+      : details?.recordText
+        ? `Gravado no chip: ${details.recordText}`
+        : 'O chip NFC já contém dados ou proteção por senha.';
     setNfcLedStatus(
       'red',
       '🔴 TAG OCUPADA — Necessário fazer RESET',
@@ -500,8 +519,8 @@ async function processScannedNfcChip(serialNumber, hasNdefData) {
 }
 
 // Callback global chamado pelo APK Android nativo (MainActivity.kt)
-window.__onAndroidNfcScanned = (chipId, hasData) => {
-  processScannedNfcChip(chipId, Boolean(hasData));
+window.__onAndroidNfcScanned = (chipId, hasData, details) => {
+  processScannedNfcChip(chipId, Boolean(hasData), details || null);
 };
 
 window.__onAndroidNfcResult = (ok, msg) => {
@@ -563,7 +582,9 @@ $('#btn-close-reset').addEventListener('click', closeResetModal);
 $('#btn-cancel-reset').addEventListener('click', closeResetModal);
 
 $('#btn-confirm-reset').addEventListener('click', async () => {
-  const needsTagPass = Boolean(scannedChipState.linkedTag?.tag_password_hash);
+  const needsDbPass = Boolean(scannedChipState.linkedTag?.tag_password_hash);
+  const needsChipPass = Boolean(scannedChipState.details?.passwordProtected);
+  const needsTagPass = needsDbPass || needsChipPass;
 
   if (resetStep === 1) {
     resetStep = 2;
@@ -577,7 +598,7 @@ $('#btn-confirm-reset').addEventListener('click', async () => {
     return;
   }
 
-  if (needsTagPass) {
+  if (needsDbPass) {
     const okPass = await db.verifyTagPassword(scannedChipState.linkedTag, $('#reset-tag-pass').value);
     if (!okPass) {
       showToast('🔒 Senha da tag incorreta! Reset bloqueado.');
@@ -596,8 +617,12 @@ $('#btn-confirm-reset').addEventListener('click', async () => {
       await db.resetTagByChipId(scannedChipState.id);
     }
 
-    // 2. Limpa a tag NFC física (APK Android ou Web NFC)
-    if (window.ToAkiAndroidNFC && typeof window.ToAkiAndroidNFC.resetTag === 'function') {
+    // 2. Limpa a tag NFC física (APK Android com senha NTAG ou Web NFC)
+    const typedPass = ($('#reset-tag-pass').value || '').trim();
+    if (window.ToAkiAndroidNFC && typeof window.ToAkiAndroidNFC.resetTagWithPassword === 'function') {
+      window.ToAkiAndroidNFC.resetTagWithPassword(typedPass);
+      showToast('📡 Encoste a tag NFC no celular para concluir o reset físico do chip!');
+    } else if (window.ToAkiAndroidNFC && typeof window.ToAkiAndroidNFC.resetTag === 'function') {
       window.ToAkiAndroidNFC.resetTag();
     } else if ('NDEFReader' in window) {
       try {
@@ -878,9 +903,11 @@ $('#create-tag-form').addEventListener('submit', async (e) => {
     $('#c-nfc-id').value = '';
     setNfcLedStatus('idle', 'Aguardando leitura da tag NFC', '');
 
+    // Guarda a senha recém-cadastrada em memória para pré-preencher o modal de gravação NFC
+    lastCreatedTagPassword = tagPass;
     await refreshTags();
     showToast(`Tag "/${created.slug}" criada com sucesso!`);
-    openNfcModal(created);
+    openNfcModal(created, tagPass);
   } catch (err) {
     showToast(err.message || 'Erro ao salvar tag.');
   } finally {
@@ -893,11 +920,13 @@ $('#create-tag-form').addEventListener('submit', async (e) => {
 // MODAL NFC & QR CODE (Web NFC API)
 // ============================================================
 let currentModalUrl = '';
+let lastCreatedTagPassword = '';
 
-function openNfcModal(tag) {
+function openNfcModal(tag, prefillPassword = '') {
   currentModalUrl = getPublicProductionUrl(tag.slug);
   $('#modal-nfc-url').value = currentModalUrl;
   $('#modal-qr-img').src = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=8&data=${encodeURIComponent(currentModalUrl)}`;
+  $('#modal-nfc-pass').value = prefillPassword || '';
   $('#nfc-write-status').textContent = '';
   $('#nfc-modal').classList.remove('hidden');
 }
@@ -920,13 +949,29 @@ $('#btn-copy-nfc').addEventListener('click', async () => {
 
 $('#btn-write-nfc').addEventListener('click', async () => {
   const statusEl = $('#nfc-write-status');
+  const protect = $('#modal-nfc-protect').checked;
+  const chipPass = ($('#modal-nfc-pass').value || '').trim();
+
+  if (protect && chipPass.length < 4 && window.ToAkiAndroidNFC) {
+    statusEl.textContent = '⚠️ Digite a senha da tag (mín. 4 caracteres) para proteger o chip físico ou desmarque a proteção.';
+    $('#modal-nfc-pass').focus();
+    return;
+  }
+
+  if (window.ToAkiAndroidNFC && typeof window.ToAkiAndroidNFC.writeUrlWithPassword === 'function') {
+    statusEl.textContent = protect
+      ? '📡 Aproxime a tag NFC do celular agora para GRAVAR o link + TRAVAR com senha...'
+      : '📡 Aproxime a tag NFC do celular agora para GRAVAR o link...';
+    window.ToAkiAndroidNFC.writeUrlWithPassword(currentModalUrl, chipPass, protect);
+    return;
+  }
   if (window.ToAkiAndroidNFC && typeof window.ToAkiAndroidNFC.writeUrl === 'function') {
     statusEl.textContent = '📡 Aproxime a tag NFC do celular agora para gravar...';
     window.ToAkiAndroidNFC.writeUrl(currentModalUrl);
     return;
   }
   if (!('NDEFReader' in window)) {
-    statusEl.textContent = 'Disponível no APK Android ou Chrome Android (HTTPS). No PC, copie o link acima.';
+    statusEl.textContent = 'Disponível no APK Android (com trava de senha NTAG) ou Chrome Android. No PC, copie o link acima.';
     return;
   }
   try {
