@@ -1,5 +1,5 @@
-import { CONFIG } from './config.js?v=1.017';
-import { auth, db } from './db.js?v=1.017';
+import { CONFIG } from './config.js?v=1.018';
+import { auth, db } from './db.js?v=1.018';
 import {
   CATEGORIES,
   EMERGENCY_RELATIONS,
@@ -13,8 +13,8 @@ import {
   getFlagImageUrl,
   maskPhoneInputValue,
   normalizeSlug,
-} from './security.js?v=1.017';
-import { downloadStaticTagHtml } from './static-export.js?v=1.017';
+} from './security.js?v=1.018';
+import { downloadStaticTagHtml } from './static-export.js?v=1.018';
 
 // Estado em memória
 let allTags = [];
@@ -409,6 +409,17 @@ $('#c-nome').addEventListener('input', (e) => {
 $('#c-slug').addEventListener('input', (e) => {
   slugManuallyEdited = e.target.value.trim().length > 0;
   e.target.value = normalizeSlug(e.target.value);
+});
+
+$('#btn-c-quick-write-nfc')?.addEventListener('click', () => {
+  const slug = normalizeSlug($('#c-slug').value);
+  if (!slug || slug.length < 3) {
+    showToast('Informe primeiro a extensão (ex: nomeabc) para gravar na tag NFC.');
+    $('#c-slug').focus();
+    return;
+  }
+  const pass = ($('#c-tag-pass').value || '').trim();
+  openNfcModal({ slug }, pass);
 });
 
 // Upload de Foto (Câmera + Galeria)

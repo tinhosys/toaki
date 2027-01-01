@@ -1,5 +1,5 @@
-import { CONFIG } from './config.js?v=1.014';
-import { auth, db } from './db.js?v=1.014';
+import { CONFIG } from './config.js?v=1.018';
+import { auth, db } from './db.js?v=1.018';
 import {
   CATEGORIES,
   EMERGENCY_RELATIONS,
@@ -13,8 +13,8 @@ import {
   getFlagImageUrl,
   maskPhoneInputValue,
   normalizeSlug,
-} from './security.js?v=1.014';
-import { downloadStaticTagHtml } from './static-export.js?v=1.014';
+} from './security.js?v=1.018';
+import { downloadStaticTagHtml } from './static-export.js?v=1.018';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -366,12 +366,13 @@ function updateLivePreview() {
       </div>
     ` : ''}
     <div class="nfc-card">
-      <div class="nfc-hero" style="background:${cat.gradient};padding:20px 16px 56px;">
-        <span class="nfc-cat-pill">${escapeHtml(cat.badge)}</span>
-      </div>
+      <div class="nfc-hero" style="background:${cat.gradient};padding:18px 16px 52px;"></div>
       <div class="nfc-avatar-wrap" style="margin-top:-50px;">
         <div class="nfc-avatar" style="width:92px;height:92px;border-radius:26px;font-size:2rem;">
           ${s.foto_url ? `<img src="${escapeHtml(s.foto_url)}" alt="Avatar" />` : escapeHtml(initials)}
+        </div>
+        <div class="nfc-country-flag-badge" style="right:16px;width:42px;height:30px;">
+          <img src="https://flagcdn.com/80x60/${escapeHtml((s.pais || 'BR').toLowerCase())}.png" alt="${escapeHtml(s.pais || 'BR')}" />
         </div>
       </div>
       <div class="nfc-content" style="padding:12px 16px 18px;">

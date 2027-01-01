@@ -112,7 +112,9 @@ export function generateStaticTagHtml(tag) {
     .hero{padding:26px 20px 68px;text-align:center;color:#fff;background:${cat.gradient};position:relative}
     .hero::after{content:'';position:absolute;left:0;right:0;bottom:-1px;height:26px;background:#fff;border-radius:26px 26px 0 0}
     .pill{display:inline-block;padding:6px 14px;border-radius:999px;background:rgba(255,255,255,.22);font-size:.8rem;font-weight:700}
-    .av-wrap{margin-top:-60px;position:relative;z-index:2;display:flex;justify-content:center}
+    .av-wrap{margin-top:-60px;position:relative;z-index:2;display:flex;justify-content:center;align-items:flex-end}
+    .flag-badge{position:absolute;right:22px;bottom:2px;width:48px;height:34px;border-radius:7px;overflow:hidden;border:2px solid #fff;box-shadow:0 6px 14px rgba(15,23,42,.15)}
+    .flag-badge img{width:100%;height:100%;object-fit:cover}
     .av{width:112px;height:112px;border-radius:32px;border:5px solid #fff;background:#eef2ff;color:#4f46e5;display:grid;place-items:center;font-size:2.4rem;font-weight:800;overflow:hidden;box-shadow:0 10px 25px rgba(15,23,42,.15)}
     .av img{width:100%;height:100%;object-fit:cover}
     .body{padding:14px 20px 26px}
@@ -139,15 +141,18 @@ export function generateStaticTagHtml(tag) {
   <div class="wrap">
     ${tag.modo_perdido ? `<div class="lost"><div>🚨</div><div><strong>ITEM / PET PERDIDO!</strong><p>${escapeHtml(tag.mensagem_perdido || 'Entre em contato imediatamente!')}</p></div></div>` : ''}
     <main class="card">
-      <div class="hero">${show('categoria') ? `<span class="pill">${escapeHtml(cat.badge)}</span>` : ''}</div>
-      <div class="av-wrap"><div class="av">${safePhoto ? `<img src="${escapeHtml(safePhoto)}" alt="${escapeHtml(tag.nome_popular)}" />` : escapeHtml(initials)}</div></div>
+      <div class="hero" style="padding:20px 20px 62px;"></div>
+      <div class="av-wrap">
+        <div class="av">${safePhoto ? `<img src="${escapeHtml(safePhoto)}" alt="${escapeHtml(tag.nome_popular)}" />` : escapeHtml(initials)}</div>
+        <div class="flag-badge"><img src="https://flagcdn.com/80x60/${escapeHtml((tag.pais || 'BR').toLowerCase())}.png" alt="${escapeHtml(tag.pais || 'BR')}" /></div>
+      </div>
       <div class="body">
         ${show('nome_popular') ? `<h1>${escapeHtml(tag.nome_popular || tag.nome)}</h1>` : ''}
         ${show('nome') ? `<p class="sub">${escapeHtml(tag.nome)}</p>` : ''}
         <div class="chips">${chips}${bloodChip}</div>
 
         ${waUrl ? `<a class="btn btn-wa" href="${escapeHtml(waUrl)}" target="_blank" rel="noopener noreferrer">💬 Chamar no WhatsApp (+${escapeHtml(ddi)} ${escapeHtml(formatPhoneBR(mainPhone))})</a>` : ''}
-        ${fullGpsPhone ? `<button class="btn btn-gps" type="button" onclick="sendLocation()">📍 Achei! Enviar minha localização</button>` : ''}
+        ${fullGpsPhone ? `<button class="btn btn-gps" type="button" onclick="sendLocation()">📍 Enviar minha localização</button>` : ''}
         ${emgTelUrl ? `<a class="btn btn-emg" href="${escapeHtml(emgTelUrl)}">🚨 Ligar para Emergência</a>` : ''}
 
         ${tag.cuidados_especiais ? `<section class="sec care"><h3>⚠️ Cuidados Especiais</h3><div style="white-space:pre-line;font-size:.92rem">${escapeHtml(tag.cuidados_especiais)}</div></section>` : ''}

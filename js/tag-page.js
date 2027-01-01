@@ -1,5 +1,5 @@
-import { CONFIG } from './config.js?v=1.014';
-import { db } from './db.js?v=1.014';
+import { CONFIG } from './config.js?v=1.018';
+import { db } from './db.js?v=1.018';
 import {
   CATEGORIES,
   SOCIAL_PLATFORMS,
@@ -11,7 +11,7 @@ import {
   getFlagImageUrl,
   normalizeSlug,
   sanitizeUrl,
-} from './security.js?v=1.014';
+} from './security.js?v=1.018';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -184,13 +184,14 @@ function renderPublicTag(tag) {
     ` : ''}
 
     <main class="nfc-card">
-      <div class="nfc-hero" style="background:${cat.gradient};">
-        ${show('categoria') ? `<span class="nfc-cat-pill">${escapeHtml(cat.badge)}</span>` : '<span style="display:inline-block;height:28px;"></span>'}
-      </div>
+      <div class="nfc-hero" style="background:${cat.gradient};padding:22px 22px 66px;"></div>
 
       <div class="nfc-avatar-wrap">
         <div class="nfc-avatar">
           ${safePhoto ? `<img src="${escapeHtml(safePhoto)}" alt="${escapeHtml(tag.nome_popular)}" />` : escapeHtml(initials)}
+        </div>
+        <div class="nfc-country-flag-badge" title="País: ${escapeHtml(countryCode)}">
+          <img src="https://flagcdn.com/80x60/${escapeHtml(countryCode.toLowerCase())}.png" alt="${escapeHtml(countryCode)}" />
         </div>
       </div>
 
@@ -216,7 +217,7 @@ function renderPublicTag(tag) {
 
           ${firstEmgPhone ? `
             <button type="button" class="btn btn-gps btn-lg btn-block" id="btn-send-gps">
-              📍 Achei! Enviar minha localização
+              📍 Enviar minha localização
             </button>
           ` : ''}
 
@@ -321,14 +322,14 @@ function renderPublicTag(tag) {
           const msg = `Olá! Encontrei a tag NFC de "${nome}". Minha localização atual é: ${mapLink}`;
           window.open(buildWhatsAppUrl(targetPhone, msg, ddi), '_blank', 'noopener,noreferrer');
           gpsBtn.disabled = false;
-          gpsBtn.textContent = '📍 Achei! Enviar minha localização';
+          gpsBtn.textContent = '📍 Enviar minha localização';
         },
         () => {
           showToast('Localização não autorizada — abrindo WhatsApp direto.');
           const msg = `Olá! Encontrei a tag NFC de "${nome}". Como posso devolver?`;
           window.open(buildWhatsAppUrl(targetPhone, msg, ddi), '_blank', 'noopener,noreferrer');
           gpsBtn.disabled = false;
-          gpsBtn.textContent = '📍 Achei! Enviar minha localização';
+          gpsBtn.textContent = '📍 Enviar minha localização';
         },
         { enableHighAccuracy: true, timeout: 8000 }
       );

@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=1.017" />
+  <link rel="stylesheet" href="css/styles.css?v=1.018" />
   <!-- Supabase JS v2 (carregado para modo produção) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -49,7 +49,7 @@
         </div>
         <div id="login-error" class="col-12 hidden" style="color:#b91c1c;font-size:0.85rem;font-weight:600;text-align:center;"></div>
       </form>
-      <div class="footer-version" data-app-version>Versão 1.017</div>
+      <div class="footer-version" data-app-version>Versão 1.018</div>
     </div>
   </section>
 
@@ -154,12 +154,15 @@
           </div>
 
           <div class="field col-8">
-            <label for="c-slug">Extensão Única (Chave Primária / Link NFC) *</label>
-            <div class="slug-input-group">
-              <span class="slug-prefix" id="c-base-prefix">toaki.net.br/</span>
-              <input type="text" id="c-slug" required placeholder="nomeabc" pattern="^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$" />
+            <label for="c-slug">Extensão Única (Link gravado na Tag NFC) *</label>
+            <div style="display:flex;gap:8px;align-items:stretch;flex-wrap:wrap;">
+              <div class="slug-input-group" style="flex:1;min-width:220px;">
+                <span class="slug-prefix" id="c-base-prefix">toaki.net.br/</span>
+                <input type="text" id="c-slug" required placeholder="nomeabc" pattern="^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$" />
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-c-quick-write-nfc" title="Gravar este link diretamente na tag NFC (padrão NFC Tools)">📡 Gravar na Tag</button>
             </div>
-            <span class="field-hint">Apenas letras minúsculas, números e hífen (3 a 50 caracteres). Gerado automaticamente, mas você pode personalizar.</span>
+            <span class="field-hint">Este link completo (<code>https://toaki.net.br/extensao</code>) é gravado no chip NFC no padrão URI (NFC Tools).</span>
           </div>
 
           <div class="field col-4">
@@ -455,6 +458,6 @@
 
   <div id="toast" class="toast"></div>
 
-  <script type="module" src="js/admin.js?v=1.017"></script>
+  <script type="module" src="js/admin.js?v=1.018"></script>
 </body>
 </html>
