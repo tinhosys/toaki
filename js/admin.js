@@ -1,5 +1,5 @@
-import { CONFIG } from './config.js?v=1.018';
-import { auth, db } from './db.js?v=1.018';
+import { CONFIG } from './config.js?v=1.019';
+import { auth, db } from './db.js?v=1.019';
 import {
   CATEGORIES,
   EMERGENCY_RELATIONS,
@@ -13,8 +13,8 @@ import {
   getFlagImageUrl,
   maskPhoneInputValue,
   normalizeSlug,
-} from './security.js?v=1.018';
-import { downloadStaticTagHtml } from './static-export.js?v=1.018';
+} from './security.js?v=1.019';
+import { downloadStaticTagHtml } from './static-export.js?v=1.019';
 
 // Estado em memória
 let allTags = [];
@@ -538,6 +538,23 @@ window.__onAndroidNfcResult = (ok, msg) => {
   showToast(msg || (ok ? 'Operação NFC concluída!' : 'Falha na operação NFC.'));
 };
 
+window.__onAndroidNfcWriteDone = async (ok, msg, chipId) => {
+  const statusEl = $('#nfc-write-status');
+  if (statusEl) statusEl.textContent = msg;
+  if (ok && chipId && currentModalSlug) {
+    // Garante no banco que o ID do chip físico está associado à extensão (slug)
+    try {
+      const existing = allTags.find((t) => t.slug === currentModalSlug);
+      if (existing && !existing.nfc_chip_id) {
+        await db.updateTag(currentModalSlug, { ...existing, nfc_chip_id: chipId });
+        await refreshTags();
+      }
+    } catch {
+      // ignora se já estava associado
+    }
+  }
+};
+
 $('#btn-scan-nfc').addEventListener('click', async () => {
   // 1. Ponte nativa do APK Android
   if (window.ToAkiAndroidNFC && typeof window.ToAkiAndroidNFC.startScan === 'function') {
@@ -931,15 +948,26 @@ $('#create-tag-form').addEventListener('submit', async (e) => {
 // MODAL NFC & QR CODE (Web NFC API)
 // ============================================================
 let currentModalUrl = '';
+let currentModalSlug = '';
+let currentModalChipId = '';
 let lastCreatedTagPassword = '';
 
 function openNfcModal(tag, prefillPassword = '') {
   currentModalUrl = getPublicProductionUrl(tag.slug);
+  currentModalSlug = tag.slug || '';
+  currentModalChipId = tag.nfc_chip_id || '';
   $('#modal-nfc-url').value = currentModalUrl;
   $('#modal-qr-img').src = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=8&data=${encodeURIComponent(currentModalUrl)}`;
   $('#modal-nfc-pass').value = prefillPassword || '';
   $('#nfc-write-status').textContent = '';
   $('#nfc-modal').classList.remove('hidden');
+
+  // No APK Android, já arma o gravador automaticamente assim que o modal abre!
+  if (window.ToAkiAndroidNFC && typeof window.ToAkiAndroidNFC.writeUrlForChip === 'function') {
+    const protect = $('#modal-nfc-protect').checked;
+    window.ToAkiAndroidNFC.writeUrlForChip(currentModalUrl, currentModalChipId, prefillPassword || '', protect);
+    $('#nfc-write-status').textContent = `📡 Gravador pronto! Encoste a tag ${currentModalChipId || 'NFC'} atrás do celular AGORA para gravar ${currentModalUrl}`;
+  }
 }
 
 $('#btn-close-modal').addEventListener('click', () => $('#nfc-modal').classList.add('hidden'));
@@ -969,11 +997,11 @@ $('#btn-write-nfc').addEventListener('click', async () => {
     return;
   }
 
-  if (window.ToAkiAndroidNFC && typeof window.ToAkiAndroidNFC.writeUrlWithPassword === 'function') {
+  if (window.ToAkiAndroidNFC && typeof window.ToAkiAndroidNFC.writeUrlForChip === 'function') {
     statusEl.textContent = protect
-      ? '📡 Aproxime a tag NFC do celular agora para GRAVAR o link + TRAVAR com senha...'
-      : '📡 Aproxime a tag NFC do celular agora para GRAVAR o link...';
-    window.ToAkiAndroidNFC.writeUrlWithPassword(currentModalUrl, chipPass, protect);
+      ? `📡 Aproxime a tag ${currentModalChipId || 'NFC'} atrás do celular AGORA para GRAVAR ${currentModalUrl} + TRAVAR com senha...`
+      : `📡 Aproxime a tag ${currentModalChipId || 'NFC'} atrás do celular AGORA para GRAVAR ${currentModalUrl}...`;
+    window.ToAkiAndroidNFC.writeUrlForChip(currentModalUrl, currentModalChipId, chipPass, protect);
     return;
   }
   if (window.ToAkiAndroidNFC && typeof window.ToAkiAndroidNFC.writeUrl === 'function') {

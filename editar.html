@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=1.018" />
+  <link rel="stylesheet" href="css/styles.css?v=1.019" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
@@ -82,10 +82,12 @@
 
           <div class="field col-6">
             <label for="e-nfc-id">ID do Chip NFC (Não Editável)</label>
-            <div style="display:flex;gap:8px;">
-              <input type="text" id="e-nfc-id" class="nfc-id-readonly" readonly placeholder="Nenhum chip vinculado" />
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <input type="text" id="e-nfc-id" class="nfc-id-readonly" readonly placeholder="Nenhum chip vinculado" style="flex:1;min-width:160px;" />
+              <button type="button" class="btn btn-primary btn-sm" id="btn-e-write-nfc" title="Gravar o link desta tag no chip NFC agora">📡 Gravar Link na Tag</button>
               <button type="button" class="btn btn-danger-soft btn-sm hidden" id="btn-e-reset-chip">🗑️ Resetar</button>
             </div>
+            <span id="e-nfc-write-status" class="field-hint"></span>
           </div>
 
           <div class="field col-6">
@@ -289,6 +291,6 @@
 
   <div id="toast" class="toast"></div>
 
-  <script type="module" src="js/editar.js?v=1.018"></script>
+  <script type="module" src="js/editar.js?v=1.019"></script>
 </body>
 </html>

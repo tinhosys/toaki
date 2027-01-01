@@ -45,7 +45,8 @@ class MainActivity : AppCompatActivity() {
     private var nfcMode: String = "SCAN" // SCAN, WRITE, RESET
     private var pendingWriteUrl: String = ""
     private var pendingPassword: String = ""
-    private var pendingProtectChip: Boolean = true
+    private var pendingProtectChip: Boolean = false
+    private var pendingExpectedChipId: String = ""
 
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private var cameraPhotoUri: Uri? = null
@@ -356,22 +357,33 @@ class MainActivity : AppCompatActivity() {
 
         when (nfcMode) {
             "WRITE" -> {
+                if (pendingExpectedChipId.isNotEmpty() && !chipId.equals(pendingExpectedChipId, ignoreCase = true)) {
+                    notifyJsResult(false, "⚠️ Chip diferente! Esperado: $pendingExpectedChipId, lido: $chipId. Aproxime a tag correta.")
+                    return
+                }
                 // Se já estava protegido com a mesma senha, destrava antes de gravar
                 if (pendingPassword.isNotEmpty()) {
                     removeNtagWritePassword(tag, pendingPassword)
                 }
-                val okWrite = writeNdefMessage(tag, NdefMessage(arrayOf(NdefRecord.createUri(pendingWriteUrl))))
+                val cleanUrl = if (pendingWriteUrl.startsWith("http://") || pendingWriteUrl.startsWith("https://")) {
+                    pendingWriteUrl
+                } else {
+                    "https://$pendingWriteUrl"
+                }
+                val uriRecord = NdefRecord.createUri(cleanUrl)
+                val (okWrite, writeErr) = writeNdefMessageDetailed(tag, NdefMessage(arrayOf(uriRecord)))
                 var protectedOk = false
                 if (okWrite && pendingProtectChip && pendingPassword.isNotEmpty()) {
                     protectedOk = applyNtagWritePassword(tag, pendingPassword)
                 }
                 nfcMode = "SCAN"
+                pendingExpectedChipId = ""
                 val msg = when {
-                    okWrite && protectedOk -> "✅ Link gravado e chip ($chipId) protegido por senha em hardware!"
-                    okWrite -> "✅ Link gravado na tag NFC ($chipId)!"
-                    else -> "❌ Falha ao gravar. Se o chip já tiver senha, faça o Reset primeiro."
+                    okWrite && protectedOk -> "✅ Gravado! Link $cleanUrl associado e protegido no chip $chipId!"
+                    okWrite -> "✅ Gravado! Link $cleanUrl gravado no chip $chipId! Já pode testar aproximando qualquer celular."
+                    else -> "❌ Falha ao gravar no chip $chipId ($writeErr). Encoste firme e tente novamente."
                 }
-                notifyJsResult(okWrite, msg)
+                notifyJsWriteDone(okWrite, msg, chipId)
             }
             "RESET" -> {
                 val unlocked = removeNtagWritePassword(tag, pendingPassword)
@@ -445,34 +457,55 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun writeNdefMessage(tag: Tag, message: NdefMessage): Boolean {
+    private fun writeNdefMessageDetailed(tag: Tag, message: NdefMessage): Pair<Boolean, String> {
         return try {
             val ndef = Ndef.get(tag)
             if (ndef != null) {
                 ndef.connect()
                 if (!ndef.isWritable) {
                     ndef.close()
-                    return false
+                    return Pair(false, "Tag somente leitura")
+                }
+                val size = message.toByteArray().size
+                if (ndef.maxSize > 0 && size > ndef.maxSize) {
+                    ndef.close()
+                    return Pair(false, "Link maior que a memória da tag ($size > ${ndef.maxSize} bytes)")
                 }
                 ndef.writeNdefMessage(message)
                 ndef.close()
-                true
+                Pair(true, "")
             } else {
-                val formatable = NdefFormatable.get(tag) ?: return false
+                val formatable = NdefFormatable.get(tag)
+                    ?: return Pair(false, "Chip não suporta NDEF")
                 formatable.connect()
                 formatable.format(message)
                 formatable.close()
-                true
+                Pair(true, "")
             }
-        } catch (_: Exception) {
-            false
+        } catch (e: Exception) {
+            Pair(false, e.message ?: "Erro de comunicação NFC")
         }
+    }
+
+    private fun writeNdefMessage(tag: Tag, message: NdefMessage): Boolean {
+        return writeNdefMessageDetailed(tag, message).first
     }
 
     private fun notifyJsResult(ok: Boolean, msg: String) {
         val safeMsg = JSONObject.quote(msg)
         runOnUiThread {
             webView.evaluateJavascript("window.__onAndroidNfcResult && window.__onAndroidNfcResult($ok, $safeMsg);", null)
+        }
+    }
+
+    private fun notifyJsWriteDone(ok: Boolean, msg: String, chipId: String) {
+        val safeMsg = JSONObject.quote(msg)
+        val safeChip = JSONObject.quote(chipId)
+        runOnUiThread {
+            webView.evaluateJavascript(
+                "window.__onAndroidNfcWriteDone && window.__onAndroidNfcWriteDone($ok, $safeMsg, $safeChip); window.__onAndroidNfcResult && window.__onAndroidNfcResult($ok, $safeMsg);",
+                null
+            )
         }
     }
 
@@ -502,6 +535,16 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun writeUrlWithPassword(url: String, password: String, protectChip: Boolean) {
             pendingWriteUrl = url
+            pendingPassword = password
+            pendingProtectChip = protectChip
+            pendingExpectedChipId = ""
+            nfcMode = "WRITE"
+        }
+
+        @JavascriptInterface
+        fun writeUrlForChip(url: String, expectedChipId: String, password: String, protectChip: Boolean) {
+            pendingWriteUrl = url
+            pendingExpectedChipId = expectedChipId
             pendingPassword = password
             pendingProtectChip = protectChip
             nfcMode = "WRITE"

@@ -1,5 +1,5 @@
-import { CONFIG } from './config.js?v=1.018';
-import { auth, db } from './db.js?v=1.018';
+import { CONFIG } from './config.js?v=1.019';
+import { auth, db } from './db.js?v=1.019';
 import {
   CATEGORIES,
   EMERGENCY_RELATIONS,
@@ -13,8 +13,8 @@ import {
   getFlagImageUrl,
   maskPhoneInputValue,
   normalizeSlug,
-} from './security.js?v=1.018';
-import { downloadStaticTagHtml } from './static-export.js?v=1.018';
+} from './security.js?v=1.019';
+import { downloadStaticTagHtml } from './static-export.js?v=1.019';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -418,6 +418,49 @@ $('#btn-e-camera').addEventListener('click', () => $('#e-foto-camera').click());
 $('#e-foto-camera').addEventListener('change', (e) => handleEditPhotoFile(e.target.files?.[0]));
 $('#btn-e-photo').addEventListener('click', () => $('#e-foto-file').click());
 $('#e-foto-file').addEventListener('change', (e) => handleEditPhotoFile(e.target.files?.[0]));
+
+// Gravar o link (ex: https://toaki.net.br/dudu2) diretamente no chip NFC a partir da tela de edição
+window.__onAndroidNfcWriteDone = async (ok, msg, chipId) => {
+  const statusEl = $('#e-nfc-write-status');
+  if (statusEl) statusEl.textContent = msg;
+  showToast(msg);
+  if (ok && chipId && currentTag && !currentTag.nfc_chip_id) {
+    try {
+      currentTag = await db.updateTag(currentTag.slug, { ...collectFormState(), nfc_chip_id: chipId });
+      $('#e-nfc-id').value = chipId;
+      $('#btn-e-reset-chip').classList.remove('hidden');
+    } catch {
+      // ignora se chip já estava vinculado
+    }
+  }
+};
+
+$('#btn-e-write-nfc')?.addEventListener('click', async () => {
+  if (!currentTag) return;
+  const fullUrl = `${CONFIG.BASE_URL.replace(/\/$/, '')}/${currentTag.slug}`;
+  const statusEl = $('#e-nfc-write-status');
+  const expectedChip = (currentTag.nfc_chip_id || '').trim();
+
+  if (window.ToAkiAndroidNFC && typeof window.ToAkiAndroidNFC.writeUrlForChip === 'function') {
+    statusEl.textContent = `📡 Aproxime o chip ${expectedChip || 'NFC'} atrás do celular AGORA para gravar ${fullUrl}...`;
+    window.ToAkiAndroidNFC.writeUrlForChip(fullUrl, expectedChip, '', false);
+    showToast(`Aproxime o chip NFC para gravar ${fullUrl}`);
+    return;
+  }
+  if ('NDEFReader' in window) {
+    try {
+      statusEl.textContent = `📡 Aproxime a tag NFC para gravar ${fullUrl}...`;
+      const ndef = new window.NDEFReader();
+      await ndef.write({ records: [{ recordType: 'url', data: fullUrl }] });
+      statusEl.textContent = `✅ Link ${fullUrl} gravado na tag NFC com sucesso!`;
+      showToast('Link gravado na tag NFC!');
+    } catch (err) {
+      statusEl.textContent = 'Erro ao gravar: ' + (err.message || err);
+    }
+    return;
+  }
+  showToast('Abra no app TôAki NFC no celular Android para gravar no chip físico.');
+});
 
 // Reset da Tag com aviso duplo na tela de edição
 $('#btn-e-reset-chip').addEventListener('click', async () => {

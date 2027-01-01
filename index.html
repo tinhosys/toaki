@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=1.018" />
+  <link rel="stylesheet" href="css/styles.css?v=1.019" />
   <!-- Supabase JS v2 (carregado para modo produção) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -49,7 +49,7 @@
         </div>
         <div id="login-error" class="col-12 hidden" style="color:#b91c1c;font-size:0.85rem;font-weight:600;text-align:center;"></div>
       </form>
-      <div class="footer-version" data-app-version>Versão 1.018</div>
+      <div class="footer-version" data-app-version>Versão 1.019</div>
     </div>
   </section>
 
@@ -359,19 +359,19 @@
       </div>
       <div style="background:#f8fafc;border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:12px;">
         <label style="display:flex;align-items:center;gap:8px;font-size:0.84rem;font-weight:700;cursor:pointer;">
-          <input type="checkbox" id="modal-nfc-protect" checked style="width:16px;height:16px;accent-color:var(--primary);" />
-          <span>🔒 Proteger gravação no chip NFC com senha (NTAG213/215/216)</span>
+          <input type="checkbox" id="modal-nfc-protect" style="width:16px;height:16px;accent-color:var(--primary);" />
+          <span>🔒 Travar gravação no chip NFC com senha (opcional — NTAG213/215/216)</span>
         </label>
         <div class="field" style="margin-top:8px;">
           <div class="password-wrap">
-            <input type="password" id="modal-nfc-pass" placeholder="Senha da tag (para travar gravação no chip)" style="padding:9px 12px;font-size:0.85rem;" />
+            <input type="password" id="modal-nfc-pass" placeholder="Senha da tag (se marcar a trava acima)" style="padding:9px 12px;font-size:0.85rem;" />
             <button type="button" class="btn-eye" data-toggle-pass="modal-nfc-pass" aria-label="Mostrar senha">👁️</button>
           </div>
-          <span class="field-hint">A leitura continua livre para quem encontrar o chaveiro; só a gravação/reset exige esta senha.</span>
+          <span class="field-hint">A leitura continua livre para qualquer celular abrir o link; a trava impede apagar o chip.</span>
         </div>
       </div>
       <button type="button" class="btn btn-primary btn-block" id="btn-write-nfc">
-        📲 Gravar Link + Proteger Tag NFC
+        📲 Gravar Link na Tag NFC Agora
       </button>
       <div id="nfc-write-status" class="field-hint" style="text-align:center;margin-top:8px;"></div>
     </div>
@@ -458,6 +458,6 @@
 
   <div id="toast" class="toast"></div>
 
-  <script type="module" src="js/admin.js?v=1.018"></script>
+  <script type="module" src="js/admin.js?v=1.019"></script>
 </body>
 </html>

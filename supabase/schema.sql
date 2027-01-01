@@ -146,6 +146,32 @@ $$;
 -- Permite que visitantes anônimos (NFC) chamem apenas esta função
 GRANT EXECUTE ON FUNCTION public.get_public_tag(TEXT) TO anon, authenticated;
 
+-- 5b. Busca pública por ID do Chip NFC (associação direta Chip ID -> Extensão)
+CREATE OR REPLACE FUNCTION public.get_public_tag_by_chip(p_chip_id TEXT)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_slug TEXT;
+BEGIN
+  SELECT slug INTO v_slug
+  FROM public.tags
+  WHERE upper(trim(nfc_chip_id)) = upper(trim(p_chip_id))
+    AND ativo = true
+  LIMIT 1;
+
+  IF NOT FOUND THEN
+    RETURN NULL;
+  END IF;
+
+  RETURN public.get_public_tag(v_slug);
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.get_public_tag_by_chip(TEXT) TO anon, authenticated;
+
 -- 6. Storage Bucket para fotos das tags (opcional, recomendado)
 INSERT INTO storage.buckets (id, name, public)
 VALUES ('tags-fotos', 'tags-fotos', true)
