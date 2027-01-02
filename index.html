@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=1.020" />
+  <link rel="stylesheet" href="css/styles.css?v=2.000" />
   <!-- Supabase JS v2 (carregado para modo produção) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -29,6 +29,12 @@
         </p>
       </div>
 
+      <div class="auth-tabs" role="tablist">
+        <button type="button" class="auth-tab active" id="tab-auth-admin">🔑 Admin TôAki</button>
+        <button type="button" class="auth-tab" id="tab-auth-cpf">👤 Cliente / CPF</button>
+      </div>
+
+      <!-- Login Admin (6 dígitos + Biometria) -->
       <form id="login-form" class="form-grid" autocomplete="off">
         <div class="field col-12">
           <label for="login-password">Senha de Acesso (6 dígitos)</label>
@@ -49,7 +55,29 @@
         </div>
         <div id="login-error" class="col-12 hidden" style="color:#b91c1c;font-size:0.85rem;font-weight:600;text-align:center;"></div>
       </form>
-      <div class="footer-version" data-app-version>Versão 1.021</div>
+
+      <!-- Login Cliente / Revendedor / Consumidor Final (CPF ou CNPJ) -->
+      <form id="login-cpf-form" class="form-grid hidden" autocomplete="off">
+        <div class="field col-12">
+          <label for="login-cpf">CPF ou CNPJ</label>
+          <input type="text" id="login-cpf" required maxlength="18" inputmode="numeric" placeholder="000.000.000-00 ou CNPJ" />
+        </div>
+        <div class="field col-12">
+          <label for="login-cpf-pass">Senha de Acesso</label>
+          <div class="password-wrap">
+            <input type="password" id="login-cpf-pass" required placeholder="Digite sua senha (4+ dígitos)" />
+            <button type="button" class="btn-eye" data-toggle-pass="login-cpf-pass" aria-label="Mostrar senha">👁️</button>
+          </div>
+        </div>
+        <div class="col-12">
+          <button type="submit" class="btn btn-primary btn-lg btn-block" id="btn-login-cpf">
+            🔓 Acessar Minhas Tags
+          </button>
+        </div>
+        <div id="login-cpf-error" class="col-12 hidden" style="color:#b91c1c;font-size:0.85rem;font-weight:600;text-align:center;"></div>
+      </form>
+
+      <div class="footer-version" data-app-version>Versão 2.000</div>
     </div>
   </section>
 
@@ -66,8 +94,12 @@
           <span id="header-mode-pill" class="mode-pill demo">Modo Demo</span>
         </div>
         <div class="topbar-actions">
+          <span id="header-role-pill" class="badge badge-active"></span>
           <button type="button" class="btn btn-primary btn-sm" id="btn-toggle-new">
             ➕ Nova Tag NFC
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-toggle-clients">
+            🏢 Clientes & Lotes
           </button>
           <button type="button" class="btn btn-secondary btn-sm" id="btn-open-security">
             🔐 Senha & Biometria
@@ -93,6 +125,97 @@
         <div class="stat-card">
           <div class="stat-label">Em Modo Perdido 🚨</div>
           <div class="stat-value" id="stat-lost" style="color:var(--danger);">0</div>
+        </div>
+      </section>
+
+      <!-- PAINEL DE CLIENTES / REVENDEDORES & GERAÇÃO DE LOTES (Somente Admin TôAki) -->
+      <section id="clients-panel" class="panel hidden">
+        <div class="panel-header">
+          <div>
+            <h2 class="panel-title">🏢 Clientes / Revendedores & Lotes de Tags</h2>
+            <p class="panel-desc">Cadastre revendedores (por CPF/CNPJ) e gere lotes pré-cadastrados (ex: x-001 até x-020) em 1 clique.</p>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-close-clients">Fechar</button>
+        </div>
+
+        <form id="create-client-form" class="form-grid" style="margin-bottom:22px;">
+          <div class="section-divider" style="margin-top:0;padding-top:0;border-top:none;">1. Cadastrar Novo Cliente / Revendedor</div>
+          <div class="field col-4">
+            <label for="cl-nome">Nome / Razão Social *</label>
+            <input type="text" id="cl-nome" required placeholder="Ex: Pet Shop Central" />
+          </div>
+          <div class="field col-4">
+            <label for="cl-cpf">CPF ou CNPJ *</label>
+            <input type="text" id="cl-cpf" required maxlength="18" inputmode="numeric" placeholder="000.000.000-00 ou CNPJ" />
+          </div>
+          <div class="field col-4">
+            <label for="cl-senha">Senha de Acesso do Cliente *</label>
+            <div class="password-wrap">
+              <input type="password" id="cl-senha" required minlength="4" placeholder="Mínimo 4 dígitos" />
+              <button type="button" class="btn-eye" data-toggle-pass="cl-senha" aria-label="Mostrar senha">👁️</button>
+            </div>
+          </div>
+          <div class="field col-3">
+            <label for="cl-pais">País</label>
+            <input type="text" id="cl-pais" value="BR" maxlength="3" style="text-transform:uppercase;" />
+          </div>
+          <div class="field col-3">
+            <label for="cl-cidade">Cidade</label>
+            <input type="text" id="cl-cidade" placeholder="Ex: Porto Velho" />
+          </div>
+          <div class="field col-2 col-3">
+            <label for="cl-uf">UF</label>
+            <input type="text" id="cl-uf" maxlength="2" placeholder="RO" style="text-transform:uppercase;" />
+          </div>
+          <div class="field col-3">
+            <label for="cl-tel">Telefone</label>
+            <input type="tel" id="cl-tel" placeholder="(00) 0 0000-0000" maxlength="16" inputmode="numeric" />
+          </div>
+          <div class="field col-8">
+            <label for="cl-email">E-mail</label>
+            <input type="email" id="cl-email" placeholder="contato@cliente.com" />
+          </div>
+          <div class="col-4" style="display:flex;align-items:flex-end;">
+            <button type="submit" class="btn btn-primary btn-block" id="btn-save-client">💾 Cadastrar Cliente</button>
+          </div>
+        </form>
+
+        <form id="batch-tags-form" class="form-grid" style="padding-top:16px;border-top:1px dashed var(--border);">
+          <div class="section-divider" style="margin-top:0;padding-top:0;border-top:none;">2. Gerar Lote de Tags Pré-Cadastradas (Venda em Atacado)</div>
+          <div class="field col-4">
+            <label for="bt-cliente">Cliente que comprou o lote *</label>
+            <select id="bt-cliente"></select>
+          </div>
+          <div class="field col-3">
+            <label for="bt-prefixo">Prefixo das Tags *</label>
+            <input type="text" id="bt-prefixo" required placeholder="Ex: petcentral (gera -001, -002...)" />
+          </div>
+          <div class="field col-2 col-3">
+            <label for="bt-qtd">Quantidade (1-100)</label>
+            <input type="text" id="bt-qtd" required inputmode="numeric" value="10" />
+          </div>
+          <div class="field col-3">
+            <label for="bt-cat">Aplicação Padrão</label>
+            <select id="bt-cat">
+              <option value="chaveiro">🔑 Chaveiro de Chaves</option>
+              <option value="cartao_virtual">🪪 Cartão Virtual</option>
+              <option value="pcd">♿ Pessoa PCD</option>
+              <option value="idoso">👴 Idoso Frágil</option>
+              <option value="pet">🐾 Pet / Coleira</option>
+              <option value="mala">🧳 Malas / Bagagem</option>
+              <option value="crianca">🧒 Criança</option>
+              <option value="mochila">🎒 Mochila e Objetos</option>
+            </select>
+          </div>
+          <div class="col-12" style="display:flex;justify-content:flex-end;">
+            <button type="submit" class="btn btn-primary" id="btn-gen-batch">⚡ Gerar Lote de Tags Agora</button>
+          </div>
+          <div id="batch-result" class="col-12 hidden" style="background:#ecfdf5;border:1px solid #6ee7b7;border-radius:12px;padding:12px;font-size:0.82rem;color:#065f46;"></div>
+        </form>
+
+        <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--border);">
+          <strong style="font-size:0.88rem;display:block;margin-bottom:8px;">Clientes Cadastrados:</strong>
+          <div id="clients-list" style="display:flex;flex-wrap:wrap;gap:8px;"></div>
         </div>
       </section>
 
@@ -124,6 +247,24 @@
             <div id="c-nfc-details" class="hidden" style="width:100%;margin-top:8px;padding-top:10px;border-top:1px dashed var(--border);display:flex;flex-wrap:wrap;gap:8px;font-size:0.78rem;color:#334155;"></div>
           </div>
 
+          <!-- Linha Cliente Adquirente (vermelho) + Senha de Acesso 4 dígitos (amarelo) — Imagem 3 -->
+          <div class="field col-6" id="c-cliente-wrap">
+            <label for="c-cliente">🏢 Cliente / Revendedor (quem adquiriu a tag)</label>
+            <select id="c-cliente">
+              <option value="">⚡ Venda Direta TôAki (sem intermediário)</option>
+            </select>
+          </div>
+          <div class="field col-6">
+            <label for="c-tag-pass">🔑 Senha de Acesso da Tag (4 dígitos — para consumidor editar) *</label>
+            <div style="display:flex;gap:8px;">
+              <div class="password-wrap" style="flex:1;">
+                <input type="text" id="c-tag-pass" required minlength="4" maxlength="12" placeholder="4 dígitos (ex: 4821)" autocomplete="off" />
+                <button type="button" class="btn-eye" data-toggle-pass="c-tag-pass" aria-label="Ocultar/Mostrar">👁️</button>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-gen-pin4" title="Gerar nova senha de 4 dígitos">🎲 Gerar</button>
+            </div>
+          </div>
+
           <!-- Identificação & Chave Primária -->
           <div class="field col-4">
             <div class="field-head">
@@ -141,17 +282,23 @@
           </div>
           <div class="field col-4">
             <div class="field-head">
-              <label for="c-categoria">Tipo de Uso (Chaveiro 3D)</label>
-              <label class="vis-check" title="Exibir selo da categoria"><input type="checkbox" id="c-vis-categoria" checked /> Exibir</label>
+              <label for="c-categoria">Aplicação / Tipo de Uso *</label>
+              <label class="vis-check" title="Exibir selo"><input type="checkbox" id="c-vis-categoria" checked /> Exibir</label>
             </div>
             <select id="c-categoria">
-              <option value="chaveiro">🔑 Chaveiro / Objeto</option>
+              <option value="chaveiro">🔑 Chaveiro de Chaves</option>
+              <option value="cartao_virtual">🪪 Cartão Virtual (vCard .vcf)</option>
+              <option value="pcd">♿ Pessoa PCD</option>
+              <option value="idoso">👴 Idoso Frágil</option>
               <option value="pet">🐾 Pet / Coleira</option>
-              <option value="crianca">🎒 Mochila / Criança</option>
-              <option value="pessoa">🪪 Cartão Pessoal</option>
-              <option value="objeto">🧳 Mala / Equipamento</option>
+              <option value="mala">🧳 Malas / Bagagem</option>
+              <option value="crianca">🧒 Criança</option>
+              <option value="mochila">🎒 Mochila e Objetos</option>
             </select>
           </div>
+
+          <!-- Campos Específicos da Aplicação Escolhida -->
+          <div id="c-dynamic-extra" class="extra-box hidden"></div>
 
           <div class="field col-8">
             <label for="c-slug">Extensão Única (Link gravado na Tag NFC) *</label>
@@ -280,22 +427,23 @@
             </button>
           </div>
 
-          <!-- Privacidade e Senha da Tag -->
-          <div class="section-divider">🔒 Segurança, Senha da Tag e Privacidade</div>
-          <div class="field col-6">
-            <label for="c-tag-pass">Senha da Tag (para editar ou resetar) *</label>
-            <div class="password-wrap">
-              <input type="password" id="c-tag-pass" required minlength="4" placeholder="Mínimo 4 caracteres" autocomplete="new-password" />
-              <button type="button" class="btn-eye" data-toggle-pass="c-tag-pass" aria-label="Mostrar senha">👁️</button>
-            </div>
-            <span class="field-hint">Protege esta tag contra edição ou reset por terceiros.</span>
+          <!-- Consumidor Final (Opcional — quem pode editar só esta tag, sem resetar) -->
+          <div class="section-divider">👤 Consumidor Final (Opcional — acesso exclusivo a esta tag por CPF + Senha)</div>
+          <div class="field col-3">
+            <label for="c-cons-nome">Nome do Consumidor</label>
+            <input type="text" id="c-cons-nome" placeholder="Nome de quem vai usar" />
           </div>
-          <div class="field col-6">
-            <label for="c-tag-pass-confirm">Confirmar Senha da Tag *</label>
-            <div class="password-wrap">
-              <input type="password" id="c-tag-pass-confirm" required minlength="4" placeholder="Repita a senha da tag" autocomplete="new-password" />
-              <button type="button" class="btn-eye" data-toggle-pass="c-tag-pass-confirm" aria-label="Mostrar confirmação">👁️</button>
-            </div>
+          <div class="field col-3">
+            <label for="c-cons-cpf">CPF do Consumidor</label>
+            <input type="text" id="c-cons-cpf" maxlength="14" inputmode="numeric" placeholder="000.000.000-00" />
+          </div>
+          <div class="field col-3">
+            <label for="c-cons-tel">Telefone do Consumidor</label>
+            <input type="tel" id="c-cons-tel" maxlength="16" inputmode="numeric" placeholder="(00) 0 0000-0000" />
+          </div>
+          <div class="field col-3">
+            <label for="c-cons-email">E-mail do Consumidor</label>
+            <input type="email" id="c-cons-email" placeholder="consumidor@email.com" />
           </div>
 
           <div class="col-12" style="display:flex;justify-content:flex-end;gap:10px;margin-top:8px;">
@@ -318,13 +466,20 @@
 
         <div class="search-bar">
           <input type="search" id="search-tags" placeholder="Buscar por nome, apelido, extensão (slug) ou cidade..." />
+          <select id="filter-client" class="hidden" style="padding:11px 14px;border-radius:12px;border:1.5px solid var(--border);font-family:inherit;">
+            <option value="">Todos os clientes</option>
+            <option value="__direct__">⚡ Venda Direta TôAki</option>
+          </select>
           <select id="filter-category" style="padding:11px 14px;border-radius:12px;border:1.5px solid var(--border);font-family:inherit;">
-            <option value="">Todas as categorias</option>
-            <option value="chaveiro">🔑 Chaveiro</option>
-            <option value="pet">🐾 Pet</option>
-            <option value="crianca">🎒 Mochila / Criança</option>
-            <option value="pessoa">🪪 Cartão Pessoal</option>
-            <option value="objeto">🧳 Objeto / Mala</option>
+            <option value="">Todas as aplicações</option>
+            <option value="chaveiro">🔑 Chaveiro de Chaves</option>
+            <option value="cartao_virtual">🪪 Cartão Virtual</option>
+            <option value="pcd">♿ Pessoa PCD</option>
+            <option value="idoso">👴 Idoso Frágil</option>
+            <option value="pet">🐾 Pet / Coleira</option>
+            <option value="mala">🧳 Malas / Bagagem</option>
+            <option value="crianca">🧒 Criança</option>
+            <option value="mochila">🎒 Mochila e Objetos</option>
           </select>
         </div>
 
@@ -458,6 +613,6 @@
 
   <div id="toast" class="toast"></div>
 
-  <script type="module" src="js/admin.js?v=1.020"></script>
+  <script type="module" src="js/admin.js?v=2.000"></script>
 </body>
 </html>

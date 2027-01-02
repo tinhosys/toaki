@@ -1,16 +1,36 @@
 -- ============================================================
--- TôAki - Schema PostgreSQL para Supabase (Seguro com RLS)
+-- TôAki v2.000 - Schema PostgreSQL para Supabase (Multi-Nível)
+-- Níveis: 1) Time TôAki (Admin) | 2) Cliente/Revendedor | 3) Consumidor Final
 -- ============================================================
--- Execute este script no SQL Editor do seu projeto Supabase.
 
--- 1. Tabela principal de Tags (slug é a chave primária)
+-- 1. Tabela de Clientes / Revendedores
+CREATE TABLE IF NOT EXISTS public.clientes (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  nome TEXT NOT NULL CHECK (char_length(trim(nome)) >= 2),
+  cpf_cnpj TEXT UNIQUE NOT NULL,
+  pais TEXT DEFAULT 'BR',
+  ddi TEXT DEFAULT '55',
+  cidade TEXT DEFAULT '',
+  uf CHAR(2) DEFAULT '',
+  telefone TEXT DEFAULT '',
+  email TEXT DEFAULT '',
+  senha_hash TEXT NOT NULL,
+  ativo BOOLEAN NOT NULL DEFAULT true,
+  criado_em TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- 2. Tabela principal de Tags (slug é a chave primária)
 CREATE TABLE IF NOT EXISTS public.tags (
   slug TEXT PRIMARY KEY
     CONSTRAINT slug_format CHECK (slug ~ '^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$'),
   nfc_chip_id TEXT UNIQUE DEFAULT NULL,
   tag_password_hash TEXT DEFAULT '',
-  categoria TEXT NOT NULL DEFAULT 'chaveiro'
-    CONSTRAINT categoria_valida CHECK (categoria IN ('chaveiro', 'pet', 'crianca', 'pessoa', 'objeto')),
+  cliente_id UUID REFERENCES public.clientes(id) ON DELETE SET NULL,
+  consumidor_nome TEXT DEFAULT '',
+  consumidor_cpf TEXT DEFAULT '',
+  consumidor_telefone TEXT DEFAULT '',
+  consumidor_email TEXT DEFAULT '',
+  categoria TEXT NOT NULL DEFAULT 'chaveiro',
   foto_url TEXT DEFAULT '',
   nome TEXT NOT NULL CHECK (char_length(trim(nome)) >= 2),
   nome_popular TEXT NOT NULL CHECK (char_length(trim(nome_popular)) >= 1),
@@ -21,7 +41,6 @@ CREATE TABLE IF NOT EXISTS public.tags (
   email TEXT DEFAULT '',
   cidade TEXT DEFAULT '',
   uf CHAR(2) DEFAULT '' CHECK (uf = '' OR uf ~ '^[A-Z]{2}$'),
-  data_nascimento DATE,
   profissao TEXT DEFAULT '',
   tipagem_sanguinea TEXT DEFAULT ''
     CONSTRAINT tipo_sangue_valido CHECK (
@@ -33,7 +52,7 @@ CREATE TABLE IF NOT EXISTS public.tags (
   cuidados_especiais TEXT DEFAULT '',
   endereco_completo TEXT DEFAULT '',
   redes_sociais JSONB NOT NULL DEFAULT '[]'::jsonb,
-  -- Controles de privacidade e status
+  dados_especificos JSONB NOT NULL DEFAULT '{}'::jsonb,
   mostrar_campos JSONB NOT NULL DEFAULT '{}'::jsonb,
   mostrar_endereco BOOLEAN NOT NULL DEFAULT true,
   mostrar_email BOOLEAN NOT NULL DEFAULT true,
@@ -45,15 +64,22 @@ CREATE TABLE IF NOT EXISTS public.tags (
 );
 
 -- Migração segura para bancos já existentes
+ALTER TABLE public.tags DROP CONSTRAINT IF EXISTS categoria_valida;
 ALTER TABLE public.tags ADD COLUMN IF NOT EXISTS nfc_chip_id TEXT UNIQUE DEFAULT NULL;
 ALTER TABLE public.tags ADD COLUMN IF NOT EXISTS tag_password_hash TEXT DEFAULT '';
+ALTER TABLE public.tags ADD COLUMN IF NOT EXISTS cliente_id UUID REFERENCES public.clientes(id) ON DELETE SET NULL;
+ALTER TABLE public.tags ADD COLUMN IF NOT EXISTS consumidor_nome TEXT DEFAULT '';
+ALTER TABLE public.tags ADD COLUMN IF NOT EXISTS consumidor_cpf TEXT DEFAULT '';
+ALTER TABLE public.tags ADD COLUMN IF NOT EXISTS consumidor_telefone TEXT DEFAULT '';
+ALTER TABLE public.tags ADD COLUMN IF NOT EXISTS consumidor_email TEXT DEFAULT '';
 ALTER TABLE public.tags ADD COLUMN IF NOT EXISTS pais TEXT DEFAULT 'BR';
 ALTER TABLE public.tags ADD COLUMN IF NOT EXISTS ddi TEXT DEFAULT '55';
 ALTER TABLE public.tags ADD COLUMN IF NOT EXISTS telefones JSONB NOT NULL DEFAULT '[]'::jsonb;
 ALTER TABLE public.tags ADD COLUMN IF NOT EXISTS contatos_emergencia JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE public.tags ADD COLUMN IF NOT EXISTS dados_especificos JSONB NOT NULL DEFAULT '{}'::jsonb;
 ALTER TABLE public.tags ADD COLUMN IF NOT EXISTS mostrar_campos JSONB NOT NULL DEFAULT '{}'::jsonb;
 
--- 2. Trigger para atualizar `atualizado_em` automaticamente
+-- 3. Trigger para atualizar `atualizado_em`
 CREATE OR REPLACE FUNCTION public.set_atualizado_em()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -70,19 +96,27 @@ CREATE TRIGGER trg_tags_atualizado_em
   FOR EACH ROW
   EXECUTE FUNCTION public.set_atualizado_em();
 
--- 3. Ativar Row Level Security (RLS)
+-- 4. RLS e Permissões
+ALTER TABLE public.clientes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.tags ENABLE ROW LEVEL SECURITY;
 
--- 4. Permissões e Políticas de Acesso:
 GRANT USAGE ON SCHEMA public TO anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.clientes TO anon, authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.tags TO anon, authenticated;
+
+DROP POLICY IF EXISTS "Acesso painel clientes" ON public.clientes;
+CREATE POLICY "Acesso painel clientes"
+  ON public.clientes
+  FOR ALL
+  TO anon, authenticated
+  USING (true)
+  WITH CHECK (true);
 
 DROP POLICY IF EXISTS "Admin le todas as tags" ON public.tags;
 DROP POLICY IF EXISTS "Admin cria tags" ON public.tags;
 DROP POLICY IF EXISTS "Admin edita tags" ON public.tags;
 DROP POLICY IF EXISTS "Admin exclui tags" ON public.tags;
 DROP POLICY IF EXISTS "Acesso painel tags" ON public.tags;
-
 CREATE POLICY "Acesso painel tags"
   ON public.tags
   FOR ALL
@@ -91,8 +125,6 @@ CREATE POLICY "Acesso painel tags"
   WITH CHECK (true);
 
 -- 5. Função RPC Pública Segura (Anti-Scraping)
--- Permite que a página pública (toaki.net.br/joaomaria) busque APENAS
--- 1 tag ativa por slug exato, sem expor listagem geral nem campos ocultos.
 CREATE OR REPLACE FUNCTION public.get_public_tag(p_slug TEXT)
 RETURNS JSONB
 LANGUAGE plpgsql
@@ -133,6 +165,7 @@ BEGIN
     'cuidados_especiais', v_tag.cuidados_especiais,
     'endereco_completo', CASE WHEN v_tag.mostrar_endereco THEN v_tag.endereco_completo ELSE '' END,
     'redes_sociais', v_tag.redes_sociais,
+    'dados_especificos', COALESCE(v_tag.dados_especificos, '{}'::jsonb),
     'mostrar_campos', COALESCE(v_tag.mostrar_campos, '{}'::jsonb),
     'mostrar_endereco', v_tag.mostrar_endereco,
     'mostrar_email', v_tag.mostrar_email,
@@ -143,10 +176,9 @@ BEGIN
 END;
 $$;
 
--- Permite que visitantes anônimos (NFC) chamem apenas esta função
 GRANT EXECUTE ON FUNCTION public.get_public_tag(TEXT) TO anon, authenticated;
 
--- 5b. Busca pública por ID do Chip NFC (associação direta Chip ID -> Extensão)
+-- 5b. Busca pública por ID do Chip NFC
 CREATE OR REPLACE FUNCTION public.get_public_tag_by_chip(p_chip_id TEXT)
 RETURNS JSONB
 LANGUAGE plpgsql
@@ -172,35 +204,18 @@ $$;
 
 GRANT EXECUTE ON FUNCTION public.get_public_tag_by_chip(TEXT) TO anon, authenticated;
 
--- 6. Storage Bucket para fotos das tags (opcional, recomendado)
+-- 6. Storage Bucket para fotos e logomarcas
 INSERT INTO storage.buckets (id, name, public)
 VALUES ('tags-fotos', 'tags-fotos', true)
 ON CONFLICT (id) DO NOTHING;
 
 DROP POLICY IF EXISTS "Leitura publica de fotos" ON storage.objects;
 CREATE POLICY "Leitura publica de fotos"
-  ON storage.objects
-  FOR SELECT
-  TO public
+  ON storage.objects FOR SELECT TO public
   USING (bucket_id = 'tags-fotos');
 
-DROP POLICY IF EXISTS "Admin envia fotos" ON storage.objects;
-CREATE POLICY "Admin envia fotos"
-  ON storage.objects
-  FOR INSERT
-  TO authenticated
+DROP POLICY IF EXISTS "Upload fotos tags" ON storage.objects;
+CREATE POLICY "Upload fotos tags"
+  ON storage.objects FOR ALL TO anon, authenticated
+  USING (bucket_id = 'tags-fotos')
   WITH CHECK (bucket_id = 'tags-fotos');
-
-DROP POLICY IF EXISTS "Admin atualiza fotos" ON storage.objects;
-CREATE POLICY "Admin atualiza fotos"
-  ON storage.objects
-  FOR UPDATE
-  TO authenticated
-  USING (bucket_id = 'tags-fotos');
-
-DROP POLICY IF EXISTS "Admin remove fotos" ON storage.objects;
-CREATE POLICY "Admin remove fotos"
-  ON storage.objects
-  FOR DELETE
-  TO authenticated
-  USING (bucket_id = 'tags-fotos');

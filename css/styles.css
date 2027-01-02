@@ -440,6 +440,81 @@ img {
   cursor: not-allowed;
 }
 
+/* ---------- Abas de Login (Admin vs CPF/CNPJ) ---------- */
+.auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 14px;
+  background: #f1f5f9;
+  margin-bottom: 18px;
+}
+
+.auth-tab {
+  border: none;
+  background: transparent;
+  padding: 9px 10px;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.auth-tab.active {
+  background: #ffffff;
+  color: var(--primary-dark);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+}
+
+/* ---------- Botão Editar Discreto na Página Pública NFC (Imagem 2) ---------- */
+.nfc-edit-pill {
+  position: absolute;
+  left: 20px;
+  bottom: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 12px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1.5px solid #e2e8f0;
+  color: #334155;
+  font-size: 0.78rem;
+  font-weight: 700;
+  box-shadow: 0 6px 14px rgba(15, 23, 42, 0.12);
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+
+.nfc-edit-pill:hover {
+  transform: translateY(-1px);
+  border-color: var(--primary);
+  color: var(--primary-dark);
+}
+
+.extra-box {
+  grid-column: span 12;
+  background: #f8fafc;
+  border: 1.5px solid #e0e7ff;
+  border-radius: 16px;
+  padding: 16px;
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 14px;
+}
+
+.btn-vcard {
+  background: linear-gradient(135deg, #0f172a, #334155);
+  color: #ffffff;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.25);
+}
+.btn-vcard:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+
 .btn-sm {
   padding: 7px 12px;
   font-size: 0.82rem;

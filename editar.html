@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=1.020" />
+  <link rel="stylesheet" href="css/styles.css?v=2.000" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
@@ -92,17 +92,23 @@
 
           <div class="field col-6">
             <div class="field-head">
-              <label for="e-categoria">Tipo de Uso (Chaveiro 3D)</label>
+              <label for="e-categoria">Aplicação / Tipo de Uso</label>
               <label class="vis-check"><input type="checkbox" id="e-vis-categoria" checked /> Exibir</label>
             </div>
             <select id="e-categoria">
-              <option value="chaveiro">🔑 Chaveiro / Objeto</option>
+              <option value="chaveiro">🔑 Chaveiro de Chaves</option>
+              <option value="cartao_virtual">🪪 Cartão Virtual (vCard .vcf)</option>
+              <option value="pcd">♿ Pessoa PCD</option>
+              <option value="idoso">👴 Idoso Frágil</option>
               <option value="pet">🐾 Pet / Coleira</option>
-              <option value="crianca">🎒 Mochila / Criança</option>
-              <option value="pessoa">🪪 Cartão Pessoal</option>
-              <option value="objeto">🧳 Mala / Equipamento</option>
+              <option value="mala">🧳 Malas / Bagagem</option>
+              <option value="crianca">🧒 Criança</option>
+              <option value="mochila">🎒 Mochila e Objetos</option>
             </select>
           </div>
+
+          <!-- Campos Específicos da Aplicação -->
+          <div id="e-dynamic-extra" class="extra-box hidden"></div>
 
           <div class="field col-12">
             <label>Foto do Perfil</label>
@@ -266,7 +272,28 @@
 
           <div class="field col-12" id="e-lost-msg-group">
             <label for="e-mensagem-perdido">Mensagem de Alerta (Modo Perdido)</label>
-            <input type="text" id="e-mensagem-perdido" placeholder="Ex: Chave perdida no centro! Por favor ligue ou mande sua localização." />
+            <input type="text" id="e-mensagem-perdido" placeholder="Ex: Criança/Idoso/Pet/Mala perdida! Por favor ligue ou mande sua localização." />
+          </div>
+
+          <!-- Consumidor Final (visível para Admin / Cliente revendedor) -->
+          <div id="e-consumer-section" class="col-12 form-grid" style="padding-top:12px;border-top:1px dashed var(--border);">
+            <div class="col-12" style="font-size:0.82rem;font-weight:800;color:var(--primary);text-transform:uppercase;">👤 Consumidor Final (acesso exclusivo por CPF + Senha da Tag)</div>
+            <div class="field col-3">
+              <label for="e-cons-nome">Nome do Consumidor</label>
+              <input type="text" id="e-cons-nome" />
+            </div>
+            <div class="field col-3">
+              <label for="e-cons-cpf">CPF do Consumidor</label>
+              <input type="text" id="e-cons-cpf" maxlength="14" inputmode="numeric" />
+            </div>
+            <div class="field col-3">
+              <label for="e-cons-tel">Telefone</label>
+              <input type="tel" id="e-cons-tel" maxlength="16" inputmode="numeric" />
+            </div>
+            <div class="field col-3">
+              <label for="e-cons-email">E-mail</label>
+              <input type="email" id="e-cons-email" />
+            </div>
           </div>
 
           <div class="col-12" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px;padding-top:14px;border-top:1px solid var(--border);">
@@ -291,6 +318,6 @@
 
   <div id="toast" class="toast"></div>
 
-  <script type="module" src="js/editar.js?v=1.020"></script>
+  <script type="module" src="js/editar.js?v=2.000"></script>
 </body>
 </html>

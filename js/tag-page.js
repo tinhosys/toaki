@@ -1,17 +1,18 @@
-import { CONFIG } from './config.js?v=1.020';
-import { db } from './db.js?v=1.020';
+import { CONFIG } from './config.js?v=2.000';
+import { db } from './db.js?v=2.000';
 import {
   CATEGORIES,
   SOCIAL_PLATFORMS,
   buildMapsUrl,
   buildTelUrl,
   buildWhatsAppUrl,
+  downloadVCard,
   escapeHtml,
   formatPhoneBR,
   getFlagImageUrl,
   normalizeSlug,
   sanitizeUrl,
-} from './security.js?v=1.020';
+} from './security.js?v=2.000';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -171,13 +172,57 @@ function renderPublicTag(tag) {
     })
     .join('');
 
+  const extra = tag.dados_especificos || {};
+  const extraRows = [];
+  if (extra.empresa) extraRows.push({ icon: '🏢', label: 'Empresa', val: extra.empresa });
+  if (extra.cargo) extraRows.push({ icon: '💼', label: 'Cargo', val: extra.cargo });
+  if (extra.produto) extraRows.push({ icon: '📦', label: 'Produto / Serviço', val: extra.produto });
+  if (extra.site) extraRows.push({ icon: '🌐', label: 'Site', val: extra.site, isUrl: true });
+  if (extra.tutor_nome) extraRows.push({ icon: '👤', label: 'Tutor / Responsável', val: extra.tutor_nome });
+  if (extra.tutor_contato) extraRows.push({ icon: '📞', label: 'Contato do Tutor', val: extra.tutor_contato, isTel: true });
+  if (extra.pais_nome) extraRows.push({ icon: '👨‍👩‍👧', label: 'Pais / Responsáveis', val: extra.pais_nome });
+  if (extra.pais_telefone) extraRows.push({ icon: '📞', label: 'Telefone dos Pais', val: extra.pais_telefone, isTel: true });
+  if (extra.escola) extraRows.push({ icon: '🏫', label: 'Escola / Turma', val: extra.escola });
+  if (extra.raca) extraRows.push({ icon: '🐾', label: 'Raça', val: extra.raca });
+  if (extra.idade) extraRows.push({ icon: '🎂', label: 'Idade', val: extra.idade });
+  if (extra.vacinas) extraRows.push({ icon: '💉', label: 'Vacinas', val: extra.vacinas });
+  if (extra.condicao) extraRows.push({ icon: '🩺', label: 'Condição / Saúde', val: extra.condicao });
+  if (extra.destino) extraRows.push({ icon: '✈️', label: 'Destino / Viagem', val: extra.destino });
+
+  const extraSectionHtml = extraRows.length || extra.logo_empresa
+    ? `
+      <section class="nfc-section">
+        <h2 class="nfc-section-title">${escapeHtml(cat.badge)}</h2>
+        ${extra.logo_empresa ? `<div style="margin-bottom:12px;text-align:center;"><img src="${escapeHtml(sanitizeUrl(extra.logo_empresa, { allowDataImage: true }))}" alt="Logomarca" style="max-height:64px;margin:0 auto;border-radius:10px;" /></div>` : ''}
+        <div class="info-list">
+          ${extraRows.map((r) => `
+            <div class="info-row">
+              <span class="info-row-icon">${r.icon}</span>
+              <div>
+                <span class="info-row-label">${escapeHtml(r.label)}</span>
+                ${r.isUrl
+                  ? `<a class="info-row-val" href="${escapeHtml(sanitizeUrl(r.val))}" target="_blank" rel="noopener noreferrer" style="color:var(--primary-dark);">${escapeHtml(r.val)}</a>`
+                  : r.isTel
+                    ? `<a class="info-row-val" href="${escapeHtml(buildTelUrl(r.val, ddi))}" style="color:var(--whatsapp-dark);">${flagImg} +${escapeHtml(ddi)} ${escapeHtml(formatPhoneBR(r.val))}</a>`
+                    : `<span class="info-row-val">${escapeHtml(r.val)}</span>`}
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </section>
+    `
+    : '';
+
+  const lostHeading = cat.lostTitle || 'ATENÇÃO: ITEM / PET PERDIDO!';
+  const editHref = `/editar.html?slug=${encodeURIComponent(tag.slug)}`;
+
   const view = $('#nfc-view');
   view.innerHTML = `
     ${tag.modo_perdido ? `
       <div class="lost-banner" role="alert">
         <div class="lost-banner-icon">🚨</div>
         <div>
-          <h2>ATENÇÃO: ITEM / PET PERDIDO!</h2>
+          <h2>${escapeHtml(lostHeading)}</h2>
           <p>${escapeHtml(tag.mensagem_perdido || 'Se você encontrou esta tag, por favor entre em contato imediatamente pelo WhatsApp ou botão de emergência abaixo!')}</p>
         </div>
       </div>
@@ -187,6 +232,7 @@ function renderPublicTag(tag) {
       <div class="nfc-hero" style="background:${cat.gradient};padding:22px 22px 66px;"></div>
 
       <div class="nfc-avatar-wrap">
+        <a href="${editHref}" class="nfc-edit-pill" title="Editar esta tag (requer senha da tag)">✏️ Editar</a>
         <div class="nfc-avatar">
           ${safePhoto ? `<img src="${escapeHtml(safePhoto)}" alt="${escapeHtml(tag.nome_popular)}" />` : escapeHtml(initials)}
         </div>
@@ -209,6 +255,12 @@ function renderPublicTag(tag) {
 
         <!-- Ações Rápidas -->
         <section class="nfc-actions">
+          ${tag.categoria === 'cartao_virtual' ? `
+            <button type="button" class="btn btn-vcard btn-lg btn-block" id="btn-download-vcf">
+              📇 Salvar Contato na Agenda (.vcf)
+            </button>
+          ` : ''}
+
           ${mainWaUrl ? `
             <a class="btn btn-whatsapp btn-lg btn-block" href="${escapeHtml(mainWaUrl)}" target="_blank" rel="noopener noreferrer">
               💬 Chamar no WhatsApp
@@ -234,6 +286,9 @@ function renderPublicTag(tag) {
             ` : ''}
           </div>
         </section>
+
+        <!-- Dados Específicos da Aplicação (Cartão Virtual, Pet, PCD, Idoso, Mochila, Mala) -->
+        ${extraSectionHtml}
 
         <!-- Cuidados Especiais -->
         ${tag.cuidados_especiais ? `
@@ -300,6 +355,11 @@ function renderPublicTag(tag) {
   `;
 
   view.classList.remove('hidden');
+
+  $('#btn-download-vcf')?.addEventListener('click', () => {
+    downloadVCard(tag);
+    showToast('📇 Arquivo de contato (.vcf) baixado!');
+  });
 
   const gpsBtn = $('#btn-send-gps');
   if (gpsBtn) {

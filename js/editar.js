@@ -1,25 +1,30 @@
-import { CONFIG } from './config.js?v=1.020';
-import { auth, db } from './db.js?v=1.020';
+import { CONFIG } from './config.js?v=2.000';
+import { auth, db } from './db.js?v=2.000';
 import {
   CATEGORIES,
   EMERGENCY_RELATIONS,
   FALLBACK_COUNTRIES,
   SOCIAL_PLATFORMS,
+  attachCpfCnpjMask,
   attachPhoneMask,
   compressImageFile,
   escapeHtml,
   fetchCountriesWithDdi,
   formatPhoneBR,
   getFlagImageUrl,
+  maskCpfCnpj,
   maskPhoneInputValue,
   normalizeSlug,
-} from './security.js?v=1.020';
-import { downloadStaticTagHtml } from './static-export.js?v=1.020';
+} from './security.js?v=2.000';
+import { downloadStaticTagHtml } from './static-export.js?v=2.000';
 
 const $ = (sel) => document.querySelector(sel);
 
 let currentTag = null;
+let currentSession = null;
+let isConsumerOnly = false;
 let pendingPhoto = { dataUrl: null, blob: null, removed: false };
+let pendingCompanyLogo = { dataUrl: null, blob: null };
 let countriesList = FALLBACK_COUNTRIES;
 let selectedCountry = FALLBACK_COUNTRIES[0];
 
@@ -32,15 +37,20 @@ function showToast(msg) {
 }
 
 async function init() {
-  const session = await auth.getSession();
-  if (!session) {
-    window.location.href = 'index.html';
-    return;
-  }
+  currentSession = await auth.getSession();
+  const level = currentSession?.accessLevel || 'public_consumer';
+  // Consumidor final (ou quem clicou em "Editar" direto da página pública da tag)
+  isConsumerOnly = level === 'consumidor' || level === 'public_consumer';
 
   $('#e-base-prefix').textContent = CONFIG.BASE_URL.replace(/^https?:\/\//, '') + '/';
   document.querySelectorAll('[data-app-version]').forEach((el) => {
     el.textContent = `Versão ${CONFIG.APP_VERSION}`;
+  });
+  attachCpfCnpjMask($('#e-cons-cpf'));
+  attachPhoneMask($('#e-cons-tel'));
+  $('#e-categoria').addEventListener('change', (e) => {
+    renderEditExtraFields(e.target.value, currentTag?.dados_especificos || {});
+    updateLivePreview();
   });
   $('#btn-e-add-phone').addEventListener('click', () => { addEditPhoneRow(); updateLivePreview(); });
   $('#btn-e-add-emg').addEventListener('click', () => { addEditEmgRow(); updateLivePreview(); });
@@ -70,11 +80,25 @@ async function init() {
       return;
     }
 
+    // Se veio sem sessão (direto do botão Editar da página pública) e a tag não tem senha, volta ao login
+    if (level === 'public_consumer' && !tag.tag_password_hash) {
+      window.location.href = 'index.html';
+      return;
+    }
+
     currentTag = tag;
     $('#header-slug').textContent = '/' + tag.slug;
 
-    // Se a tag tem senha cadastrada, exige a senha antes de abrir os campos
-    if (tag.tag_password_hash) {
+    // Aplica restrições do Consumidor Final: NÃO pode resetar nem excluir a tag!
+    if (isConsumerOnly) {
+      $('#btn-e-reset-chip')?.classList.add('hidden');
+      $('#btn-e-delete')?.classList.add('hidden');
+      $('#btn-e-write-nfc')?.classList.add('hidden');
+      $('#e-consumer-section')?.classList.add('hidden');
+    }
+
+    // Se a tag tem senha cadastrada e usuário é consumidor/externo (ou admin), exige a senha da tag
+    if (tag.tag_password_hash && level !== 'admin') {
       $('#lock-tag-slug').textContent = '/' + tag.slug;
       $('#edit-lock-screen').classList.remove('hidden');
       $('#unlock-tag-pass').focus();
@@ -84,6 +108,57 @@ async function init() {
     }
   } catch (err) {
     $('#edit-loading').textContent = 'Erro ao carregar tag: ' + err.message;
+  }
+}
+
+function renderEditExtraFields(catKey, existingData = {}) {
+  const box = $('#e-dynamic-extra');
+  if (!box) return;
+  const cat = CATEGORIES[catKey];
+  const fields = cat?.extraFields || [];
+  if (!fields.length) {
+    box.innerHTML = '';
+    box.classList.add('hidden');
+    return;
+  }
+  box.innerHTML = `<div class="col-12" style="font-size:0.8rem;font-weight:800;color:var(--primary);text-transform:uppercase;">✨ Campos específicos: ${escapeHtml(cat.label)}</div>` +
+    fields.map((f) => {
+      const val = existingData[f.key] || '';
+      if (f.type === 'image') {
+        return `
+          <div class="field col-6">
+            <label>${escapeHtml(f.label)}</label>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <input type="file" id="e-extra-logo-file" accept="image/*" class="hidden" />
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-e-extra-logo">🖼️ Alterar Logomarca</button>
+              <span id="e-extra-logo-name" class="field-hint">${val ? '✅ Logomarca salva' : 'Nenhuma enviada'}</span>
+            </div>
+          </div>
+        `;
+      }
+      return `
+        <div class="field col-6">
+          <label for="e-extra-${escapeHtml(f.key)}">${escapeHtml(f.label)}</label>
+          <input type="${f.type || 'text'}" id="e-extra-${escapeHtml(f.key)}" data-extra-key="${escapeHtml(f.key)}" placeholder="${escapeHtml(f.placeholder || '')}" value="${escapeHtml(val)}" />
+        </div>
+      `;
+    }).join('');
+  box.classList.remove('hidden');
+  box.querySelectorAll('input[type="tel"]').forEach((inp) => attachPhoneMask(inp));
+  const logoBtn = $('#btn-e-extra-logo');
+  const logoInp = $('#e-extra-logo-file');
+  if (logoBtn && logoInp) {
+    logoBtn.addEventListener('click', () => logoInp.click());
+    logoInp.addEventListener('change', async (ev) => {
+      const file = ev.target.files?.[0];
+      if (!file) return;
+      try {
+        pendingCompanyLogo = await compressImageFile(file, 360, 0.85);
+        $('#e-extra-logo-name').textContent = '✅ Nova logomarca pronta';
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
   }
 }
 
@@ -168,10 +243,15 @@ async function populateForm(tag) {
 
   $('#e-slug').value = tag.slug;
   $('#e-nfc-id').value = tag.nfc_chip_id || '';
-  if (tag.nfc_chip_id) {
+  if (tag.nfc_chip_id && !isConsumerOnly) {
     $('#btn-e-reset-chip').classList.remove('hidden');
   }
   $('#e-categoria').value = tag.categoria || 'chaveiro';
+  renderEditExtraFields(tag.categoria || 'chaveiro', tag.dados_especificos || {});
+  $('#e-cons-nome').value = tag.consumidor_nome || '';
+  $('#e-cons-cpf').value = maskCpfCnpj(tag.consumidor_cpf || '');
+  $('#e-cons-tel').value = maskPhoneInputValue(tag.consumidor_telefone || '');
+  $('#e-cons-email').value = tag.consumidor_email || '';
   $('#e-nome').value = tag.nome || '';
   $('#e-nome-popular').value = tag.nome_popular || '';
   $('#e-email').value = tag.email || '';
@@ -317,10 +397,20 @@ function collectFormState() {
     endereco: $('#e-vis-endereco').checked,
   };
 
+  const dadosEspecificos = { ...(currentTag.dados_especificos || {}) };
+  document.querySelectorAll('#e-dynamic-extra [data-extra-key]').forEach((inp) => {
+    dadosEspecificos[inp.dataset.extraKey] = inp.value.trim();
+  });
+
   return {
     slug: currentTag.slug,
     nfc_chip_id: currentTag.nfc_chip_id || null,
     tag_password_hash: currentTag.tag_password_hash || '',
+    cliente_id: currentTag.cliente_id || null,
+    consumidor_nome: isConsumerOnly ? (currentTag.consumidor_nome || '') : ($('#e-cons-nome')?.value || ''),
+    consumidor_cpf: isConsumerOnly ? (currentTag.consumidor_cpf || '') : ($('#e-cons-cpf')?.value || ''),
+    consumidor_telefone: isConsumerOnly ? (currentTag.consumidor_telefone || '') : ($('#e-cons-tel')?.value || ''),
+    consumidor_email: isConsumerOnly ? (currentTag.consumidor_email || '') : ($('#e-cons-email')?.value || ''),
     categoria: $('#e-categoria').value,
     foto_url: fotoUrl,
     nome: $('#e-nome').value,
@@ -340,6 +430,7 @@ function collectFormState() {
     cuidados_especiais: $('#e-cuidados').value,
     endereco_completo: $('#e-endereco').value,
     redes_sociais: redes,
+    dados_especificos: dadosEspecificos,
     mostrar_campos: mostrarCampos,
     ativo: $('#e-ativo').checked,
     modo_perdido: $('#e-modo-perdido').checked,
@@ -541,6 +632,10 @@ $('#edit-tag-form').addEventListener('submit', async (e) => {
     }
     if (pendingPhoto.dataUrl && !pendingPhoto.removed) {
       state.foto_url = await db.uploadPhoto(currentTag.slug, pendingPhoto.blob, pendingPhoto.dataUrl);
+    }
+    if (pendingCompanyLogo.dataUrl) {
+      state.dados_especificos.logo_empresa = await db.uploadPhoto(`${currentTag.slug}-logo`, pendingCompanyLogo.blob, pendingCompanyLogo.dataUrl);
+      pendingCompanyLogo = { dataUrl: null, blob: null };
     }
     currentTag = await db.updateTag(currentTag.slug, state);
     $('#e-new-tag-pass').value = '';

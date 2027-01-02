@@ -1,24 +1,30 @@
-import { CONFIG } from './config.js?v=1.020';
-import { auth, db } from './db.js?v=1.020';
+import { CONFIG } from './config.js?v=2.000';
+import { auth, db } from './db.js?v=2.000';
 import {
   CATEGORIES,
   EMERGENCY_RELATIONS,
   FALLBACK_COUNTRIES,
   SOCIAL_PLATFORMS,
+  attachCpfCnpjMask,
   attachPhoneMask,
   compressImageFile,
   escapeHtml,
   fetchCountriesWithDdi,
   formatPhoneBR,
+  generateRandomPin4,
   getFlagImageUrl,
+  maskCpfCnpj,
   maskPhoneInputValue,
   normalizeSlug,
-} from './security.js?v=1.020';
-import { downloadStaticTagHtml } from './static-export.js?v=1.020';
+} from './security.js?v=2.000';
+import { downloadStaticTagHtml } from './static-export.js?v=2.000';
 
 // Estado em memória
 let allTags = [];
+let allClientes = [];
+let currentSession = null;
 let pendingPhoto = { dataUrl: '', blob: null };
+let pendingCompanyLogo = { dataUrl: '', blob: null };
 let slugManuallyEdited = false;
 
 const $ = (sel) => document.querySelector(sel);
@@ -58,7 +64,29 @@ async function initAuth() {
   document.querySelectorAll('[data-app-version]').forEach((el) => {
     el.textContent = `Versão ${CONFIG.APP_VERSION}`;
   });
+  attachCpfCnpjMask($('#login-cpf'));
+  attachCpfCnpjMask($('#cl-cpf'));
+  attachCpfCnpjMask($('#c-cons-cpf'));
+  attachPhoneMask($('#cl-tel'));
+  attachPhoneMask($('#c-cons-tel'));
+  $('#c-tag-pass').value = generateRandomPin4();
   initCountryAndLists();
+  renderDynamicExtraFields($('#c-categoria').value);
+
+  // Abas de Login (Admin vs Cliente/CPF)
+  $('#tab-auth-admin').addEventListener('click', () => {
+    $('#tab-auth-admin').classList.add('active');
+    $('#tab-auth-cpf').classList.remove('active');
+    $('#login-form').classList.remove('hidden');
+    $('#login-cpf-form').classList.add('hidden');
+  });
+  $('#tab-auth-cpf').addEventListener('click', () => {
+    $('#tab-auth-cpf').classList.add('active');
+    $('#tab-auth-admin').classList.remove('active');
+    $('#login-cpf-form').classList.remove('hidden');
+    $('#login-form').classList.add('hidden');
+    $('#login-cpf').focus();
+  });
 
   // Mostra botão de biometria se suportado e ativado (chave ON)
   const bioSupported = await auth.isBiometricSupported();
@@ -69,13 +97,14 @@ async function initAuth() {
 
   const session = await auth.getSession();
   if (session) {
+    currentSession = session;
     showAdmin();
   } else {
     $('#auth-screen').classList.remove('hidden');
     $('#admin-app').classList.add('hidden');
     // No APK Android com biometria ON, abre o leitor biométrico automaticamente
     if (bioSupported && bioEnabled && window.ToAkiAndroidBiometric) {
-      auth.signInWithBiometric().then(() => showAdmin()).catch(() => {});
+      auth.signInWithBiometric().then((s) => { currentSession = s; showAdmin(); }).catch(() => {});
     }
   }
 }
@@ -92,6 +121,7 @@ $('#login-form').addEventListener('submit', async (e) => {
     const session = await auth.signIn({
       password: $('#login-password').value,
     });
+    currentSession = session;
     $('#login-password').value = '';
     showAdmin();
     if (session?.wasLocked) {
@@ -105,6 +135,31 @@ $('#login-form').addEventListener('submit', async (e) => {
   } finally {
     btn.disabled = false;
     btn.textContent = '🔐 Entrar no Painel';
+  }
+});
+
+$('#login-cpf-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = $('#btn-login-cpf');
+  const errEl = $('#login-cpf-error');
+  errEl.classList.add('hidden');
+  btn.disabled = true;
+  btn.textContent = 'Verificando...';
+
+  try {
+    const session = await auth.signInByCpfCnpj({
+      cpfCnpj: $('#login-cpf').value,
+      password: $('#login-cpf-pass').value,
+    });
+    currentSession = session;
+    $('#login-cpf-pass').value = '';
+    showAdmin();
+  } catch (err) {
+    errEl.textContent = err.message || 'CPF/CNPJ ou senha incorretos.';
+    errEl.classList.remove('hidden');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '🔓 Acessar Minhas Tags';
   }
 });
 
@@ -246,18 +301,91 @@ $('#btn-logout').addEventListener('click', async () => {
 async function showAdmin() {
   $('#auth-screen').classList.add('hidden');
   $('#admin-app').classList.remove('hidden');
+  const level = currentSession?.accessLevel || 'admin';
+
+  // Aplica permissões dos 3 níveis de acesso
+  const rolePill = $('#header-role-pill');
+  if (level === 'admin') {
+    rolePill.textContent = '👑 Time TôAki (Admin)';
+    $('#btn-toggle-clients').classList.remove('hidden');
+    $('#btn-open-security').classList.remove('hidden');
+    $('#btn-toggle-new').classList.remove('hidden');
+    $('#filter-client').classList.remove('hidden');
+    $('#c-cliente-wrap').classList.remove('hidden');
+  } else if (level === 'cliente') {
+    rolePill.textContent = `🏢 ${currentSession.nome || 'Cliente'}`;
+    $('#btn-toggle-clients').classList.add('hidden');
+    $('#btn-open-security').classList.add('hidden');
+    $('#btn-toggle-new').classList.remove('hidden');
+    $('#filter-client').classList.add('hidden');
+    $('#c-cliente-wrap').classList.add('hidden');
+  } else {
+    // Consumidor Final: só visualiza e edita sua(s) tag(s), não cria nem reseta/exclui
+    rolePill.textContent = `👤 ${currentSession.nome || 'Consumidor'}`;
+    $('#btn-toggle-clients').classList.add('hidden');
+    $('#btn-open-security').classList.add('hidden');
+    $('#btn-toggle-new').classList.add('hidden');
+    $('#create-panel').classList.add('hidden');
+    $('#filter-client').classList.add('hidden');
+  }
+
   if (!$('#c-social-list').children.length) {
     addSocialRow('instagram', '', '');
   }
+  await refreshClientes();
   await refreshTags();
 }
 
+async function refreshClientes() {
+  try {
+    allClientes = await db.listClientes();
+  } catch {
+    allClientes = [];
+  }
+  const cSelect = $('#c-cliente');
+  const btSelect = $('#bt-cliente');
+  const filterSelect = $('#filter-client');
+  const optionsHtml = allClientes
+    .map((c) => `<option value="${escapeHtml(c.id)}">🏢 ${escapeHtml(c.nome)} (${escapeHtml(maskCpfCnpj(c.cpf_cnpj))})</option>`)
+    .join('');
+
+  if (cSelect) {
+    cSelect.innerHTML = `<option value="">⚡ Venda Direta TôAki (sem intermediário)</option>${optionsHtml}`;
+  }
+  if (btSelect) {
+    btSelect.innerHTML = `<option value="">⚡ Venda Direta TôAki</option>${optionsHtml}`;
+  }
+  if (filterSelect) {
+    const prev = filterSelect.value;
+    filterSelect.innerHTML = `<option value="">Todos os clientes</option><option value="__direct__">⚡ Venda Direta TôAki</option>${optionsHtml}`;
+    filterSelect.value = prev;
+  }
+
+  const listEl = $('#clients-list');
+  if (listEl) {
+    if (!allClientes.length) {
+      listEl.innerHTML = '<span class="field-hint">Nenhum cliente revendedor cadastrado ainda.</span>';
+    } else {
+      listEl.innerHTML = allClientes
+        .map((c) => `<span class="meta-chip">🏢 ${escapeHtml(c.nome)} · ${escapeHtml(maskCpfCnpj(c.cpf_cnpj))}${c.cidade ? ' · ' + escapeHtml(c.cidade) + '/' + escapeHtml(c.uf) : ''}</span>`)
+        .join('');
+    }
+  }
+}
+
 // ============================================================
-// LISTAGEM E FILTROS
+// LISTAGEM E FILTROS (Respeitando nível de acesso)
 // ============================================================
 async function refreshTags() {
   try {
-    allTags = await db.listTags();
+    let tags = await db.listTags();
+    const level = currentSession?.accessLevel || 'admin';
+    if (level === 'cliente' && currentSession?.clienteId) {
+      tags = tags.filter((t) => t.cliente_id === currentSession.clienteId);
+    } else if (level === 'consumidor' && Array.isArray(currentSession?.allowedSlugs)) {
+      tags = tags.filter((t) => currentSession.allowedSlugs.includes(t.slug));
+    }
+    allTags = tags;
     updateStats();
     renderTags();
   } catch (err) {
@@ -274,11 +402,15 @@ function updateStats() {
 function renderTags() {
   const q = ($('#search-tags').value || '').trim().toLowerCase();
   const catFilter = $('#filter-category').value;
+  const clientFilter = $('#filter-client')?.value || '';
+  const level = currentSession?.accessLevel || 'admin';
 
   const filtered = allTags.filter((t) => {
     if (catFilter && t.categoria !== catFilter) return false;
+    if (clientFilter === '__direct__' && t.cliente_id) return false;
+    if (clientFilter && clientFilter !== '__direct__' && t.cliente_id !== clientFilter) return false;
     if (!q) return true;
-    const hay = `${t.slug} ${t.nome} ${t.nome_popular} ${t.cidade} ${t.uf}`.toLowerCase();
+    const hay = `${t.slug} ${t.nome} ${t.nome_popular} ${t.cidade} ${t.uf} ${t.consumidor_nome || ''}`.toLowerCase();
     return hay.includes(q);
   });
 
@@ -294,7 +426,8 @@ function renderTags() {
 
   for (const tag of filtered) {
     const cat = CATEGORIES[tag.categoria] || CATEGORIES.chaveiro;
-    const initials = (tag.nome_popular || tag.nome || 'ML').slice(0, 2).toUpperCase();
+    const initials = (tag.nome_popular || tag.nome || 'TA').slice(0, 2).toUpperCase();
+    const ownerClient = allClientes.find((c) => c.id === tag.cliente_id);
     const card = document.createElement('article');
     card.className = 'tag-item-card';
 
@@ -315,6 +448,7 @@ function renderTags() {
           <div style="margin-top:6px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
             <span class="tag-slug-pill">/${escapeHtml(tag.slug)}</span>
             <span style="font-size:0.76rem;color:var(--text-muted);">${escapeHtml(cat.badge)}</span>
+            ${ownerClient && level === 'admin' ? `<span class="meta-chip" style="font-size:0.7rem;padding:2px 7px;">🏢 ${escapeHtml(ownerClient.nome)}</span>` : ''}
           </div>
         </div>
       </div>
@@ -329,9 +463,9 @@ function renderTags() {
       <div class="tag-item-actions">
         <a class="btn btn-primary btn-sm" href="${getLocalPreviewUrl(tag.slug)}" target="_blank">👁️ Ver Página</a>
         <a class="btn btn-secondary btn-sm" href="editar.html?slug=${encodeURIComponent(tag.slug)}">✏️ Editar</a>
-        <button type="button" class="btn btn-secondary btn-sm" data-action="nfc" data-slug="${escapeHtml(tag.slug)}">📡 NFC / QR</button>
+        ${level !== 'consumidor' ? `<button type="button" class="btn btn-secondary btn-sm" data-action="nfc" data-slug="${escapeHtml(tag.slug)}">📡 NFC / QR</button>` : ''}
         <button type="button" class="btn btn-secondary btn-sm" data-action="export" data-slug="${escapeHtml(tag.slug)}">⬇️ HTML Estático</button>
-        <button type="button" class="btn btn-danger-soft btn-sm" data-action="delete" data-slug="${escapeHtml(tag.slug)}">🗑️</button>
+        ${level !== 'consumidor' ? `<button type="button" class="btn btn-danger-soft btn-sm" data-action="delete" data-slug="${escapeHtml(tag.slug)}">🗑️</button>` : ''}
         <button type="button" class="btn btn-copy-link btn-sm" data-action="copy-link" data-slug="${escapeHtml(tag.slug)}">📋 Copiar link para tag</button>
       </div>
     `;
@@ -342,6 +476,130 @@ function renderTags() {
 
 $('#search-tags').addEventListener('input', renderTags);
 $('#filter-category').addEventListener('change', renderTags);
+$('#filter-client')?.addEventListener('change', renderTags);
+
+// Painel de Clientes & Lotes
+$('#btn-toggle-clients')?.addEventListener('click', () => {
+  const p = $('#clients-panel');
+  p.classList.toggle('hidden');
+  if (!p.classList.contains('hidden')) p.scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+$('#btn-close-clients')?.addEventListener('click', () => $('#clients-panel').classList.add('hidden'));
+
+$('#create-client-form')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = $('#btn-save-client');
+  btn.disabled = true;
+  btn.textContent = 'Salvando...';
+  try {
+    const created = await db.createCliente({
+      nome: $('#cl-nome').value,
+      cpf_cnpj: $('#cl-cpf').value,
+      senha: $('#cl-senha').value,
+      pais: $('#cl-pais').value,
+      cidade: $('#cl-cidade').value,
+      uf: $('#cl-uf').value,
+      telefone: $('#cl-tel').value,
+      email: $('#cl-email').value,
+    });
+    e.target.reset();
+    $('#cl-pais').value = 'BR';
+    await refreshClientes();
+    showToast(`Cliente "${created.nome}" cadastrado!`);
+  } catch (err) {
+    showToast(err.message || 'Erro ao cadastrar cliente.');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '💾 Cadastrar Cliente';
+  }
+});
+
+$('#batch-tags-form')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = $('#btn-gen-batch');
+  btn.disabled = true;
+  btn.textContent = 'Gerando lote...';
+  try {
+    const list = await db.createBatchTags({
+      clienteId: $('#bt-cliente').value || null,
+      prefixo: $('#bt-prefixo').value,
+      quantidade: $('#bt-qtd').value,
+      categoria: $('#bt-cat').value,
+    });
+    await refreshTags();
+    const resBox = $('#batch-result');
+    resBox.innerHTML = `<strong>✅ ${list.length} tags geradas com sucesso!</strong><br/>` +
+      list.map((it) => `<code>/${escapeHtml(it.slug)}</code> (senha: <strong>${escapeHtml(it.pin)}</strong>)`).join(' · ');
+    resBox.classList.remove('hidden');
+    showToast(`${list.length} tags pré-cadastradas com sucesso!`);
+  } catch (err) {
+    showToast(err.message || 'Erro ao gerar lote.');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '⚡ Gerar Lote de Tags Agora';
+  }
+});
+
+// Campos dinâmicos por aplicação (Cartão Virtual, PCD, Idoso, Pet, Mala, Chaveiro, Criança, Mochila)
+function renderDynamicExtraFields(catKey) {
+  const box = $('#c-dynamic-extra');
+  if (!box) return;
+  const cat = CATEGORIES[catKey];
+  const fields = cat?.extraFields || [];
+  pendingCompanyLogo = { dataUrl: '', blob: null };
+
+  if (!fields.length) {
+    box.innerHTML = '';
+    box.classList.add('hidden');
+    return;
+  }
+
+  box.innerHTML = `<div class="col-12" style="font-size:0.8rem;font-weight:800;color:var(--primary);text-transform:uppercase;letter-spacing:0.04em;">✨ Campos específicos: ${escapeHtml(cat.label)}</div>` +
+    fields.map((f) => {
+      if (f.type === 'image') {
+        return `
+          <div class="field col-6">
+            <label>${escapeHtml(f.label)}</label>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <input type="file" id="c-extra-logo-file" accept="image/*" class="hidden" />
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-c-extra-logo">🖼️ Enviar Logomarca</button>
+              <span id="c-extra-logo-name" class="field-hint">Nenhuma enviada</span>
+            </div>
+          </div>
+        `;
+      }
+      return `
+        <div class="field col-6">
+          <label for="c-extra-${escapeHtml(f.key)}">${escapeHtml(f.label)}</label>
+          <input type="${f.type || 'text'}" id="c-extra-${escapeHtml(f.key)}" data-extra-key="${escapeHtml(f.key)}" placeholder="${escapeHtml(f.placeholder || '')}" />
+        </div>
+      `;
+    }).join('');
+
+  box.classList.remove('hidden');
+
+  box.querySelectorAll('input[type="tel"]').forEach((inp) => attachPhoneMask(inp));
+  const logoBtn = $('#btn-c-extra-logo');
+  const logoInp = $('#c-extra-logo-file');
+  if (logoBtn && logoInp) {
+    logoBtn.addEventListener('click', () => logoInp.click());
+    logoInp.addEventListener('change', async (ev) => {
+      const file = ev.target.files?.[0];
+      if (!file) return;
+      try {
+        pendingCompanyLogo = await compressImageFile(file, 360, 0.85);
+        $('#c-extra-logo-name').textContent = '✅ Logomarca pronta';
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+  }
+}
+
+$('#c-categoria').addEventListener('change', (e) => renderDynamicExtraFields(e.target.value));
+$('#btn-gen-pin4')?.addEventListener('click', () => {
+  $('#c-tag-pass').value = generateRandomPin4();
+});
 
 $('#tags-list').addEventListener('click', async (e) => {
   const btn = e.target.closest('button[data-action]');
@@ -845,15 +1103,9 @@ $('#create-tag-form').addEventListener('submit', async (e) => {
   }
 
   const tagPass = ($('#c-tag-pass').value || '').trim();
-  const tagPassConfirm = ($('#c-tag-pass-confirm').value || '').trim();
   if (tagPass.length < 4) {
     showToast('Defina uma Senha da Tag com pelo menos 4 caracteres.');
     $('#c-tag-pass').focus();
-    return;
-  }
-  if (tagPass !== tagPassConfirm) {
-    showToast('A Senha da Tag e a Confirmação não conferem.');
-    $('#c-tag-pass-confirm').focus();
     return;
   }
 
@@ -868,6 +1120,20 @@ $('#create-tag-form').addEventListener('submit', async (e) => {
     if (pendingPhoto.dataUrl) {
       fotoUrl = await db.uploadPhoto(slug, pendingPhoto.blob, pendingPhoto.dataUrl);
     }
+
+    // Coleta campos específicos da aplicação
+    const dadosEspecificos = {};
+    document.querySelectorAll('#c-dynamic-extra [data-extra-key]').forEach((inp) => {
+      const val = inp.value.trim();
+      if (val) dadosEspecificos[inp.dataset.extraKey] = val;
+    });
+    if (pendingCompanyLogo.dataUrl) {
+      dadosEspecificos.logo_empresa = await db.uploadPhoto(`${slug}-logo`, pendingCompanyLogo.blob, pendingCompanyLogo.dataUrl);
+    }
+
+    const clienteId = currentSession?.accessLevel === 'cliente'
+      ? currentSession.clienteId
+      : ($('#c-cliente')?.value || null);
 
     const telefones = collectCreatePhones();
     if (!telefones.length) {
@@ -893,6 +1159,11 @@ $('#create-tag-form').addEventListener('submit', async (e) => {
       slug,
       nfc_chip_id: $('#c-nfc-id').value.trim() || null,
       tag_password_hash: tagPasswordHash,
+      cliente_id: clienteId,
+      consumidor_nome: $('#c-cons-nome')?.value || '',
+      consumidor_cpf: $('#c-cons-cpf')?.value || '',
+      consumidor_telefone: $('#c-cons-tel')?.value || '',
+      consumidor_email: $('#c-cons-email')?.value || '',
       categoria: $('#c-categoria').value,
       foto_url: fotoUrl,
       nome: $('#c-nome').value,
@@ -912,12 +1183,15 @@ $('#create-tag-form').addEventListener('submit', async (e) => {
       cuidados_especiais: $('#c-cuidados').value,
       endereco_completo: $('#c-endereco').value,
       redes_sociais: collectSocialRows(),
+      dados_especificos: dadosEspecificos,
       mostrar_campos: mostrarCampos,
       mostrar_endereco: mostrarCampos.endereco,
       mostrar_email: mostrarCampos.email,
     });
 
     e.target.reset();
+    $('#c-tag-pass').value = generateRandomPin4();
+    renderDynamicExtraFields($('#c-categoria').value);
     $('#c-phones-list').innerHTML = '';
     addCreatePhoneRow();
     $('#c-emg-list').innerHTML = '';

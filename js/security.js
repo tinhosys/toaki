@@ -334,9 +334,172 @@ export function getFlagImageUrl(countryCode) {
 }
 
 export const CATEGORIES = {
-  chaveiro: { label: 'Chaveiro / Objeto', badge: '🔑 Chaveiro NFC', gradient: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #ec4899 100%)' },
-  pet: { label: 'Pet / Coleira', badge: '🐾 Tag Pet', gradient: 'linear-gradient(135deg, #f59e0b 0%, #f97316 50%, #ef4444 100%)' },
-  crianca: { label: 'Mochila / Criança', badge: '🎒 Mochila Segura', gradient: 'linear-gradient(135deg, #06b6d4 0%, #3b82f6 50%, #6366f1 100%)' },
-  pessoa: { label: 'Cartão Pessoal', badge: '🪪 Perfil NFC', gradient: 'linear-gradient(135deg, #10b981 0%, #14b8a6 50%, #0ea5e9 100%)' },
-  objeto: { label: 'Mala / Equipamento', badge: '🧳 Item Identificado', gradient: 'linear-gradient(135deg, #8b5cf6 0%, #6366f1 50%, #0ea5e9 100%)' },
+  chaveiro: {
+    label: 'Chaveiro de Chaves',
+    badge: '🔑 Chaveiro de Chaves',
+    lostTitle: 'CHAVE PERDIDA!',
+    gradient: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #ec4899 100%)',
+    extraFields: [
+      { key: 'empresa', label: 'Empresa onde trabalha', placeholder: 'Ex: ACME Tecnologia' },
+    ],
+  },
+  cartao_virtual: {
+    label: 'Cartão Virtual (vCard)',
+    badge: '🪪 Cartão Virtual',
+    lostTitle: 'CARTÃO VIRTUAL',
+    gradient: 'linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #4f46e5 100%)',
+    extraFields: [
+      { key: 'empresa', label: 'Empresa', placeholder: 'Nome da empresa' },
+      { key: 'cargo', label: 'Cargo', placeholder: 'Ex: Diretor Comercial' },
+      { key: 'produto', label: 'Produto / Serviço que representa', placeholder: 'Ex: Automação Industrial, Seguros...' },
+      { key: 'site', label: 'Site da Empresa', placeholder: 'https://suaempresa.com.br', type: 'url' },
+      { key: 'logo_empresa', label: 'Logomarca da Empresa', type: 'image' },
+    ],
+  },
+  pcd: {
+    label: 'Pessoa PCD',
+    badge: '♿ Pessoa PCD',
+    lostTitle: 'PESSOA PCD — PRECISA DE AJUDA!',
+    gradient: 'linear-gradient(135deg, #2563eb 0%, #0ea5e9 50%, #06b6d4 100%)',
+    extraFields: [
+      { key: 'tutor_nome', label: 'Nome do Tutor / Responsável', placeholder: 'Ex: Maria Silva (Mãe)' },
+      { key: 'tutor_contato', label: 'Contato do Tutor', placeholder: '(00) 0 0000-0000', type: 'tel' },
+      { key: 'condicao', label: 'Condição / Necessidade Especial', placeholder: 'Ex: Autismo, deficiência auditiva, medicação...' },
+    ],
+  },
+  idoso: {
+    label: 'Idoso Frágil',
+    badge: '👴 Idoso Frágil',
+    lostTitle: 'IDOSO PERDIDO — AJUDE A LOCALIZAR!',
+    gradient: 'linear-gradient(135deg, #0d9488 0%, #14b8a6 50%, #0ea5e9 100%)',
+    extraFields: [
+      { key: 'tutor_nome', label: 'Nome do Responsável / Cuidador', placeholder: 'Ex: João (Filho)' },
+      { key: 'tutor_contato', label: 'Contato do Responsável', placeholder: '(00) 0 0000-0000', type: 'tel' },
+      { key: 'condicao', label: 'Condições de Saúde / Medicamentos', placeholder: 'Ex: Alzheimer, Diabetes, Hipertensão...' },
+    ],
+  },
+  pet: {
+    label: 'Pet / Coleira',
+    badge: '🐾 Tag Pet',
+    lostTitle: 'PET PERDIDO — AJUDE A VOLTAR PRA CASA!',
+    gradient: 'linear-gradient(135deg, #f59e0b 0%, #f97316 50%, #ef4444 100%)',
+    extraFields: [
+      { key: 'tutor_nome', label: 'Nome do Tutor', placeholder: 'Ex: Ana Paula' },
+      { key: 'tutor_contato', label: 'Contato do Tutor', placeholder: '(00) 0 0000-0000', type: 'tel' },
+      { key: 'raca', label: 'Raça do Pet', placeholder: 'Ex: Golden Retriever, SRD...' },
+      { key: 'idade', label: 'Idade', placeholder: 'Ex: 3 anos' },
+      { key: 'vacinas', label: 'Vacinas em dia', placeholder: 'Ex: V10, Antirrábica em dia' },
+    ],
+  },
+  mala: {
+    label: 'Malas / Bagagem',
+    badge: '🧳 Mala Identificada',
+    lostTitle: 'MALA / BAGAGEM PERDIDA!',
+    gradient: 'linear-gradient(135deg, #7c3aed 0%, #6366f1 50%, #0ea5e9 100%)',
+    extraFields: [
+      { key: 'destino', label: 'Destino / Observação de Viagem', placeholder: 'Ex: Voo / Hotel / Contato alternativo' },
+    ],
+  },
+  crianca: {
+    label: 'Criança',
+    badge: '🧒 Criança Segura',
+    lostTitle: 'CRIANÇA PERDIDA — ENTRE EM CONTATO AGORA!',
+    gradient: 'linear-gradient(135deg, #06b6d4 0%, #3b82f6 50%, #6366f1 100%)',
+    extraFields: [
+      { key: 'pais_nome', label: 'Nome dos Pais / Responsáveis', placeholder: 'Ex: Carlos e Carla' },
+      { key: 'pais_telefone', label: 'Telefone dos Pais', placeholder: '(00) 0 0000-0000', type: 'tel' },
+    ],
+  },
+  mochila: {
+    label: 'Mochila e Objetos',
+    badge: '🎒 Mochila / Objeto',
+    lostTitle: 'MOCHILA / OBJETO PERDIDO!',
+    gradient: 'linear-gradient(135deg, #ec4899 0%, #8b5cf6 50%, #6366f1 100%)',
+    extraFields: [
+      { key: 'pais_nome', label: 'Nome dos Pais / Responsáveis', placeholder: 'Ex: Maria e José' },
+      { key: 'escola', label: 'Escola / Turma', placeholder: 'Ex: Colégio Objetivo - 3º Ano B' },
+    ],
+  },
+  // Compatibilidade retroativa com tags antigas
+  pessoa: {
+    label: 'Cartão Pessoal',
+    badge: '🪪 Perfil NFC',
+    lostTitle: 'ITEM PERDIDO!',
+    gradient: 'linear-gradient(135deg, #10b981 0%, #14b8a6 50%, #0ea5e9 100%)',
+    extraFields: [],
+  },
+  objeto: {
+    label: 'Mala / Equipamento',
+    badge: '🧳 Item Identificado',
+    lostTitle: 'MALA / OBJETO PERDIDO!',
+    gradient: 'linear-gradient(135deg, #8b5cf6 0%, #6366f1 50%, #0ea5e9 100%)',
+    extraFields: [],
+  },
 };
+
+/**
+ * Formata CPF (000.000.000-00) ou CNPJ (00.000.000/0000-00)
+ */
+export function maskCpfCnpj(raw) {
+  const d = onlyDigits(raw).slice(0, 14);
+  if (d.length <= 11) {
+    if (d.length <= 3) return d;
+    if (d.length <= 6) return `${d.slice(0, 3)}.${d.slice(3)}`;
+    if (d.length <= 9) return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6)}`;
+    return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}`;
+  }
+  if (d.length <= 12) return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8)}`;
+  return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(12)}`;
+}
+
+export function attachCpfCnpjMask(inputEl) {
+  if (!inputEl) return;
+  const apply = () => {
+    inputEl.value = maskCpfCnpj(inputEl.value);
+  };
+  inputEl.addEventListener('input', apply);
+  inputEl.addEventListener('blur', apply);
+  if (inputEl.value) apply();
+}
+
+export function generateRandomPin4() {
+  return String(Math.floor(1000 + Math.random() * 9000));
+}
+
+/**
+ * Gera e baixa arquivo vCard (.vcf) para Cartão Virtual / Contato
+ */
+export function downloadVCard(tag) {
+  const extra = tag.dados_especificos || {};
+  const ddi = onlyDigits(tag.ddi) || '55';
+  const phones = (Array.isArray(tag.telefones) && tag.telefones.length ? tag.telefones : tag.telefone ? [tag.telefone] : []);
+  const lines = [
+    'BEGIN:VCARD',
+    'VERSION:3.0',
+    `FN:${tag.nome || tag.nome_popular || 'Contato'}`,
+    `NICKNAME:${tag.nome_popular || ''}`,
+  ];
+  if (extra.empresa) lines.push(`ORG:${extra.empresa}`);
+  if (extra.cargo || tag.profissao) lines.push(`TITLE:${extra.cargo || tag.profissao}`);
+  phones.forEach((p, idx) => {
+    const digits = onlyDigits(p);
+    if (!digits) return;
+    const full = digits.startsWith(ddi) ? `+${digits}` : `+${ddi}${digits}`;
+    lines.push(`TEL;TYPE=${idx === 0 ? 'CELL,VOICE' : 'WORK,VOICE'}:${full}`);
+  });
+  if (tag.email) lines.push(`EMAIL;TYPE=INTERNET:${tag.email}`);
+  if (extra.site) lines.push(`URL:${sanitizeUrl(extra.site)}`);
+  if (tag.endereco_completo) lines.push(`ADR;TYPE=WORK:;;${tag.endereco_completo};${tag.cidade || ''};${tag.uf || ''};;${tag.pais || 'BR'}`);
+  if (extra.produto) lines.push(`NOTE:Representa: ${extra.produto}`);
+  lines.push('END:VCARD');
+
+  const blob = new Blob([lines.join('\r\n')], { type: 'text/vcard;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${tag.slug || 'contato'}.vcf`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

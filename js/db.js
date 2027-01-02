@@ -5,10 +5,11 @@
  * - Modo Supabase (Produção): Supabase Auth + Tabela `tags` com RLS + RPC `get_public_tag`
  * - Modo Demo Local (Fallback): localStorage com 3 tags de exemplo prontas para testar
  */
-import { CONFIG, isSupabaseConfigured } from './config.js?v=1.020';
-import { isValidSlug, normalizeSlug, sanitizeUrl, sha256Hex } from './security.js?v=1.020';
+import { CONFIG, isSupabaseConfigured } from './config.js?v=2.000';
+import { CATEGORIES, isValidSlug, normalizeSlug, onlyDigits, sanitizeUrl, sha256Hex } from './security.js?v=2.000';
 
 const DEMO_STORAGE_KEY = 'toaki_tags_v1';
+const DEMO_CLIENTES_KEY = 'toaki_clientes_v1';
 const DEMO_SESSION_KEY = 'toaki_demo_session_v1';
 const PIN_STATE_KEY = 'toaki_pin_state_v2';
 const UNLOCKED_SESSION_KEY = 'toaki_unlocked_v1';
@@ -201,13 +202,33 @@ function prepareTagPayload(data) {
     endereco: data.mostrar_campos?.endereco !== false && data.mostrar_endereco !== false,
   };
 
+  const validCats = Object.keys(CATEGORIES);
+  const categoria = validCats.includes(data.categoria) ? data.categoria : 'chaveiro';
+
+  const dadosEspecificos = {};
+  if (data.dados_especificos && typeof data.dados_especificos === 'object') {
+    for (const [k, v] of Object.entries(data.dados_especificos)) {
+      if (v === null || v === undefined) continue;
+      if (k === 'logo_empresa') {
+        dadosEspecificos[k] = sanitizeUrl(v, { allowDataImage: true });
+      } else if (k === 'site') {
+        dadosEspecificos[k] = sanitizeUrl(v);
+      } else {
+        dadosEspecificos[k] = String(v).trim().slice(0, 300);
+      }
+    }
+  }
+
   return {
     slug,
     nfc_chip_id: rawChipId || null,
     tag_password_hash: String(data.tag_password_hash || '').trim().slice(0, 128),
-    categoria: ['chaveiro', 'pet', 'crianca', 'pessoa', 'objeto'].includes(data.categoria)
-      ? data.categoria
-      : 'chaveiro',
+    cliente_id: data.cliente_id || null,
+    consumidor_nome: String(data.consumidor_nome || '').trim().slice(0, 120),
+    consumidor_cpf: onlyDigits(data.consumidor_cpf || '').slice(0, 14),
+    consumidor_telefone: String(data.consumidor_telefone || '').trim().slice(0, 30),
+    consumidor_email: String(data.consumidor_email || '').trim().slice(0, 120),
+    categoria,
     foto_url: sanitizeUrl(data.foto_url, { allowDataImage: true }),
     nome: nome.slice(0, 120),
     nome_popular: nomePopular.slice(0, 80),
@@ -230,6 +251,7 @@ function prepareTagPayload(data) {
     cuidados_especiais: String(data.cuidados_especiais || '').trim().slice(0, 1000),
     endereco_completo: String(data.endereco_completo || '').trim().slice(0, 300),
     redes_sociais: redes,
+    dados_especificos: dadosEspecificos,
     mostrar_campos: mostrarCampos,
     mostrar_endereco: mostrarCampos.endereco,
     mostrar_email: mostrarCampos.email,
@@ -298,15 +320,61 @@ export const auth = {
 
   async getSession() {
     if (sessionStorage.getItem(UNLOCKED_SESSION_KEY) === '1') {
+      const demo = sessionStorage.getItem(DEMO_SESSION_KEY);
+      if (demo) return JSON.parse(demo);
       const sb = getSupabase();
       if (sb) {
         const { data } = await sb.auth.getSession();
-        if (data.session) return data.session;
+        if (data.session) return { ...data.session, accessLevel: 'admin' };
       }
-      const demo = sessionStorage.getItem(DEMO_SESSION_KEY);
-      if (demo) return JSON.parse(demo);
     }
     return null;
+  },
+
+  /**
+   * Login por CPF/CNPJ + Senha para Nível 2 (Cliente/Revendedor) ou Nível 3 (Consumidor Final)
+   */
+  async signInByCpfCnpj({ cpfCnpj, password }) {
+    const doc = onlyDigits(cpfCnpj);
+    const pass = String(password || '').trim();
+    if (doc.length !== 11 && doc.length !== 14) {
+      throw new Error('Informe um CPF (11 dígitos) ou CNPJ (14 dígitos) válido.');
+    }
+    if (pass.length < 4) {
+      throw new Error('Informe sua senha de acesso (mínimo 4 dígitos).');
+    }
+    const passHash = await sha256Hex(pass);
+
+    // 1. Tenta autenticar como Cliente / Revendedor (Nível 2)
+    const cliente = await db.findClienteByCpfCnpj(doc);
+    if (cliente && cliente.ativo !== false && cliente.senha_hash === passHash) {
+      const session = {
+        accessLevel: 'cliente',
+        clienteId: cliente.id,
+        nome: cliente.nome,
+        cpfCnpj: cliente.cpf_cnpj,
+      };
+      sessionStorage.setItem(DEMO_SESSION_KEY, JSON.stringify(session));
+      sessionStorage.setItem(UNLOCKED_SESSION_KEY, '1');
+      return session;
+    }
+
+    // 2. Tenta autenticar como Consumidor Final (Nível 3 — dono de 1 ou mais tags com esse CPF)
+    const consumerTags = await db.findTagsByConsumerCpf(doc);
+    const matchingTags = consumerTags.filter((t) => !t.tag_password_hash || t.tag_password_hash === passHash);
+    if (matchingTags.length > 0) {
+      const session = {
+        accessLevel: 'consumidor',
+        nome: matchingTags[0].consumidor_nome || matchingTags[0].nome_popular,
+        cpfCnpj: doc,
+        allowedSlugs: matchingTags.map((t) => t.slug),
+      };
+      sessionStorage.setItem(DEMO_SESSION_KEY, JSON.stringify(session));
+      sessionStorage.setItem(UNLOCKED_SESSION_KEY, '1');
+      return session;
+    }
+
+    throw new Error('CPF/CNPJ ou senha incorretos.');
   },
 
   async hasPersistedSession() {
@@ -334,7 +402,7 @@ export const auth = {
           locked: false,
         });
       }
-      const session = { user: { email: CONFIG.ADMIN_EMAIL }, role: 'master', wasLocked };
+      const session = { accessLevel: 'admin', user: { email: CONFIG.ADMIN_EMAIL }, role: 'master', wasLocked };
       sessionStorage.setItem(DEMO_SESSION_KEY, JSON.stringify(session));
       sessionStorage.setItem(UNLOCKED_SESSION_KEY, '1');
       // Sincroniza sessão Supabase se a senha do Auth coincidir
@@ -369,7 +437,7 @@ export const auth = {
       savePinState(state);
     }
 
-    const session = { user: { email: CONFIG.ADMIN_EMAIL }, role: 'user', warning };
+    const session = { accessLevel: 'admin', user: { email: CONFIG.ADMIN_EMAIL }, role: 'user', warning };
     sessionStorage.setItem(DEMO_SESSION_KEY, JSON.stringify(session));
     sessionStorage.setItem(UNLOCKED_SESSION_KEY, '1');
 
@@ -523,7 +591,7 @@ export const auth = {
     // 1. Biometria nativa do APK Android
     if (window.ToAkiAndroidBiometric && typeof window.ToAkiAndroidBiometric.authenticate === 'function') {
       await this._promptAndroidBiometric('Entrar no TôAki NFC', 'Use sua digital ou reconhecimento facial');
-      const session = { user: { email: CONFIG.ADMIN_EMAIL }, role: 'biometric' };
+      const session = { accessLevel: 'admin', user: { email: CONFIG.ADMIN_EMAIL }, role: 'biometric' };
       sessionStorage.setItem(DEMO_SESSION_KEY, JSON.stringify(session));
       sessionStorage.setItem(UNLOCKED_SESSION_KEY, '1');
       return session;
@@ -729,6 +797,131 @@ export const db = {
     }
     const tags = loadDemoTags().filter((t) => (t.nfc_chip_id || '').toUpperCase() !== clean);
     saveDemoTags(tags);
+  },
+
+  // ============================================================
+  // CLIENTES / REVENDEDORES + LOTES DE TAGS PRÉ-CADASTRADAS
+  // ============================================================
+  async listClientes() {
+    const sb = getSupabase();
+    if (sb) {
+      const { data, error } = await sb
+        .from('clientes')
+        .select('*')
+        .order('criado_em', { ascending: false });
+      if (error) {
+        if (error.code === '42P01') return [];
+        throw error;
+      }
+      return data || [];
+    }
+    try {
+      return JSON.parse(localStorage.getItem(DEMO_CLIENTES_KEY) || '[]');
+    } catch {
+      return [];
+    }
+  },
+
+  async findClienteByCpfCnpj(doc) {
+    const clean = onlyDigits(doc);
+    if (!clean) return null;
+    const sb = getSupabase();
+    if (sb) {
+      const { data, error } = await sb
+        .from('clientes')
+        .select('*')
+        .eq('cpf_cnpj', clean)
+        .maybeSingle();
+      if (error) return null;
+      return data;
+    }
+    const list = await this.listClientes();
+    return list.find((c) => onlyDigits(c.cpf_cnpj) === clean) || null;
+  },
+
+  async createCliente(raw) {
+    const nome = String(raw.nome || '').trim();
+    const cpfCnpj = onlyDigits(raw.cpf_cnpj || '');
+    const senha = String(raw.senha || '').trim();
+    if (nome.length < 2) throw new Error('Informe o nome / razão social do cliente.');
+    if (cpfCnpj.length !== 11 && cpfCnpj.length !== 14) throw new Error('Informe um CPF (11 dígitos) ou CNPJ (14 dígitos).');
+    if (senha.length < 4) throw new Error('Defina uma senha de acesso para o cliente (mín. 4 caracteres).');
+
+    const payload = {
+      nome: nome.slice(0, 120),
+      cpf_cnpj: cpfCnpj,
+      pais: String(raw.pais || 'BR').toUpperCase().slice(0, 3),
+      ddi: onlyDigits(raw.ddi || '55').slice(0, 5) || '55',
+      cidade: String(raw.cidade || '').trim().slice(0, 80),
+      uf: String(raw.uf || '').trim().toUpperCase().slice(0, 2),
+      telefone: String(raw.telefone || '').trim().slice(0, 30),
+      email: String(raw.email || '').trim().slice(0, 120),
+      senha_hash: await sha256Hex(senha),
+      ativo: true,
+    };
+
+    const sb = getSupabase();
+    if (sb) {
+      const { data, error } = await sb.from('clientes').insert(payload).select().single();
+      if (error) {
+        if (error.code === '23505') throw new Error('Este CPF/CNPJ já está cadastrado.');
+        throw error;
+      }
+      return data;
+    }
+
+    const list = await this.listClientes();
+    if (list.some((c) => c.cpf_cnpj === cpfCnpj)) throw new Error('Este CPF/CNPJ já está cadastrado.');
+    const rec = { ...payload, id: crypto.randomUUID(), criado_em: new Date().toISOString() };
+    list.unshift(rec);
+    localStorage.setItem(DEMO_CLIENTES_KEY, JSON.stringify(list));
+    return rec;
+  },
+
+  async createBatchTags({ clienteId, prefixo, quantidade, categoria = 'chaveiro', defaultPin = '' }) {
+    const cleanPrefix = normalizeSlug(prefixo);
+    if (!cleanPrefix || cleanPrefix.length < 1) {
+      throw new Error('Informe um prefixo válido para o lote (ex: cliente-x).');
+    }
+    const qty = Math.min(100, Math.max(1, parseInt(quantidade, 10) || 1));
+    const existing = await this.listTags();
+    const existingSlugs = new Set(existing.map((t) => t.slug));
+
+    const createdList = [];
+    let seq = 1;
+    while (createdList.length < qty && seq <= 9999) {
+      const slug = `${cleanPrefix}-${String(seq).padStart(3, '0')}`;
+      seq++;
+      if (existingSlugs.has(slug)) continue;
+      const pin4 = defaultPin || String(Math.floor(1000 + Math.random() * 9000));
+      const tag = await this.createTag({
+        slug,
+        cliente_id: clienteId || null,
+        categoria,
+        nome: `Tag ${slug.toUpperCase()}`,
+        nome_popular: slug.toUpperCase(),
+        tag_password_hash: await sha256Hex(pin4),
+        ativo: true,
+      });
+      createdList.push({ slug: tag.slug, pin: pin4 });
+    }
+    return createdList;
+  },
+
+  async findTagsByConsumerCpf(cpf) {
+    const clean = onlyDigits(cpf);
+    if (!clean) return [];
+    const sb = getSupabase();
+    if (sb) {
+      const { data, error } = await sb
+        .from('tags')
+        .select('*')
+        .eq('consumidor_cpf', clean)
+        .order('atualizado_em', { ascending: false });
+      if (error) return [];
+      return data || [];
+    }
+    return loadDemoTags().filter((t) => onlyDigits(t.consumidor_cpf) === clean);
   },
 
   async uploadPhoto(slug, blob, fallbackDataUrl) {
