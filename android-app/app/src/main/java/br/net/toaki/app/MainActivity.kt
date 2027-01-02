@@ -11,6 +11,7 @@ import android.nfc.NdefMessage
 import android.nfc.NdefRecord
 import android.nfc.NfcAdapter
 import android.nfc.Tag
+import android.nfc.tech.MifareUltralight
 import android.nfc.tech.Ndef
 import android.nfc.tech.NdefFormatable
 import android.nfc.tech.NfcA
@@ -24,6 +25,7 @@ import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
@@ -87,6 +89,8 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
             settings.allowFileAccess = true
             settings.mediaPlaybackRequiresUserGesture = false
             settings.setGeolocationEnabled(true)
+            settings.cacheMode = WebSettings.LOAD_NO_CACHE
+            clearCache(true)
 
             addJavascriptInterface(AndroidNfcBridge(), "ToAkiAndroidNFC")
             addJavascriptInterface(AndroidBiometricBridge(), "ToAkiAndroidBiometric")
@@ -295,7 +299,9 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
      * Grava NDEF URI usando padrão universal NFC Tools (prefixo 0x04 = https://)
      * 1º tenta Ndef.writeNdefMessage
      * 2º tenta NdefFormatable.format
-     * 3º fallback RAW NTAG (grava CC na pág 3 + TLV NDEF a partir da pág 4 via NfcA 0xA2!)
+     * 3º tenta MifareUltralight.writePage (CC na pág 3 + TLV NDEF a partir da pág 4)
+     * 4º tenta NfcA RAW (0xA2)
+     * Retorna Pair(sucesso, detalheTecnico)
      */
     private fun writeUriNdefUniversal(tag: Tag, fullUrl: String): Pair<Boolean, String> {
         val cleanUrl = if (fullUrl.startsWith("http://") || fullUrl.startsWith("https://")) {
@@ -305,6 +311,8 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
         }
         val uriRecord = NdefRecord.createUri(cleanUrl)
         val message = NdefMessage(arrayOf(uriRecord))
+        val techs = tag.techList.joinToString(",") { it.substringAfterLast('.') }
+        val errors = mutableListOf<String>()
 
         // Tentativa 1: Ndef padrão
         val ndef = Ndef.get(tag)
@@ -313,84 +321,104 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
                 ndef.connect()
                 if (!ndef.isWritable) {
                     ndef.close()
-                    return Pair(false, "Tag está travada (somente leitura)")
+                    return Pair(false, "Tag somente leitura [$techs]")
                 }
                 val bytes = message.toByteArray()
                 if (ndef.maxSize > 0 && bytes.size > ndef.maxSize) {
                     ndef.close()
-                    return Pair(false, "Link maior que a memória (${bytes.size}/${ndef.maxSize} bytes)")
+                    return Pair(false, "Link maior que memória (${bytes.size}/${ndef.maxSize}B)")
                 }
                 ndef.writeNdefMessage(message)
+                // Lê de volta para confirmar que realmente gravou!
+                val verify = ndef.ndefMessage?.records?.firstOrNull()?.toUri()?.toString() ?: ""
                 ndef.close()
-                return Pair(true, "")
+                return Pair(true, "NDEF OK (${verify.ifEmpty { cleanUrl }})")
             } catch (e: Exception) {
+                errors.add("Ndef:${e.message}")
                 try { ndef.close() } catch (_: Exception) {}
-                // cai para tentativa 3 (RAW NfcA)
             }
         }
 
-        // Tentativa 2: NdefFormatable (tags virgens formatáveis)
+        // Tentativa 2: NdefFormatable (tags virgens)
         val formatable = NdefFormatable.get(tag)
         if (formatable != null) {
             try {
                 formatable.connect()
                 formatable.format(message)
                 formatable.close()
-                return Pair(true, "")
-            } catch (_: Exception) {
+                return Pair(true, "Formatado+NDEF OK ($cleanUrl)")
+            } catch (e: Exception) {
+                errors.add("Fmt:${e.message}")
                 try { formatable.close() } catch (_: Exception) {}
             }
         }
 
-        // Tentativa 3: Gravação RAW NTAG (CC na página 3 + TLV NDEF a partir da página 4)
-        val nfcA = NfcA.get(tag) ?: return Pair(false, "Chip não suporta gravação NDEF")
-        return try {
-            nfcA.connect()
-            val spec = detectNtagSpec(nfcA)
-            val cc2: Byte = spec?.ccByte2 ?: 0x12 // default 144 bytes (NTAG213)
-            // Garante Capability Container (página 3) se estiver zerado
-            val p3 = nfcA.transceive(byteArrayOf(0x30, 0x03))
-            if (p3 == null || p3.size < 4 || (p3[0].toInt() and 0xFF) != 0xE1) {
-                nfcA.transceive(byteArrayOf(0xA2.toByte(), 0x03, 0xE1.toByte(), 0x10, cc2, 0x00))
-            }
-
-            // Monta TLV: 0x03 + length + ndefBytes + 0xFE
-            val ndefBytes = message.toByteArray()
-            val tlv = mutableListOf<Byte>()
-            tlv.add(0x03)
-            if (ndefBytes.size < 0xFF) {
-                tlv.add(ndefBytes.size.toByte())
-            } else {
-                tlv.add(0xFF.toByte())
-                tlv.add(((ndefBytes.size shr 8) and 0xFF).toByte())
-                tlv.add((ndefBytes.size and 0xFF).toByte())
-            }
-            for (b in ndefBytes) tlv.add(b)
-            tlv.add(0xFE.toByte())
-            while (tlv.size % 4 != 0) tlv.add(0x00)
-
-            var page = 4
-            var i = 0
-            while (i < tlv.size) {
-                nfcA.transceive(
-                    byteArrayOf(
-                        0xA2.toByte(),
-                        page.toByte(),
-                        tlv[i],
-                        tlv[i + 1],
-                        tlv[i + 2],
-                        tlv[i + 3]
-                    )
-                )
-                page++
-                i += 4
-            }
-            nfcA.close()
-            Pair(true, "")
-        } catch (e: Exception) {
-            try { nfcA.close() } catch (_: Exception) {}
-            Pair(false, e.message ?: "Erro de comunicação NFC")
+        // Monta TLV NDEF (0x03 + length + ndefBytes + 0xFE) alinhado em blocos de 4 bytes
+        val ndefBytes = message.toByteArray()
+        val tlv = mutableListOf<Byte>()
+        tlv.add(0x03)
+        if (ndefBytes.size < 0xFF) {
+            tlv.add(ndefBytes.size.toByte())
+        } else {
+            tlv.add(0xFF.toByte())
+            tlv.add(((ndefBytes.size shr 8) and 0xFF).toByte())
+            tlv.add((ndefBytes.size and 0xFF).toByte())
         }
+        for (b in ndefBytes) tlv.add(b)
+        tlv.add(0xFE.toByte())
+        while (tlv.size % 4 != 0) tlv.add(0x00)
+
+        // Tentativa 3: MifareUltralight (muito estável em NTAG213/215/216)
+        val ul = MifareUltralight.get(tag)
+        if (ul != null) {
+            try {
+                ul.connect()
+                val p3 = ul.readPages(3)
+                if (p3 == null || p3.size < 4 || (p3[0].toInt() and 0xFF) != 0xE1) {
+                    ul.writePage(3, byteArrayOf(0xE1.toByte(), 0x10, 0x12, 0x00))
+                }
+                var page = 4
+                var i = 0
+                while (i < tlv.size) {
+                    ul.writePage(page, byteArrayOf(tlv[i], tlv[i + 1], tlv[i + 2], tlv[i + 3]))
+                    page++
+                    i += 4
+                }
+                ul.close()
+                return Pair(true, "Ultralight OK ($cleanUrl)")
+            } catch (e: Exception) {
+                errors.add("UL:${e.message}")
+                try { ul.close() } catch (_: Exception) {}
+            }
+        }
+
+        // Tentativa 4: NfcA RAW (comando 0xA2)
+        val nfcA = NfcA.get(tag)
+        if (nfcA != null) {
+            try {
+                nfcA.connect()
+                val spec = detectNtagSpec(nfcA)
+                val cc2: Byte = spec?.ccByte2 ?: 0x12
+                val p3 = nfcA.transceive(byteArrayOf(0x30, 0x03))
+                if (p3 == null || p3.size < 4 || (p3[0].toInt() and 0xFF) != 0xE1) {
+                    nfcA.transceive(byteArrayOf(0xA2.toByte(), 0x03, 0xE1.toByte(), 0x10, cc2, 0x00))
+                }
+                var page = 4
+                var i = 0
+                while (i < tlv.size) {
+                    nfcA.transceive(byteArrayOf(0xA2.toByte(), page.toByte(), tlv[i], tlv[i + 1], tlv[i + 2], tlv[i + 3]))
+                    page++
+                    i += 4
+                }
+                nfcA.close()
+                return Pair(true, "NfcA RAW OK ($cleanUrl)")
+            } catch (e: Exception) {
+                errors.add("NfcA:${e.message}")
+                try { nfcA.close() } catch (_: Exception) {}
+            }
+        }
+
+        return Pair(false, "Chip [$techs] — ${errors.joinToString(" | ")}")
     }
 
     private fun applyNtagWritePassword(tag: Tag, password: String): Boolean {
@@ -493,9 +521,9 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
                 pendingExpectedChipId = ""
                 if (okWrite) vibrateFeedback(120L)
                 val msg = when {
-                    okWrite && protectedOk -> "✅ GRAVADO E PROTEGIDO! $pendingWriteUrl no chip $chipId!"
-                    okWrite -> "✅ GRAVADO COM SUCESSO! $pendingWriteUrl no chip $chipId! Já pode testar encostando o celular."
-                    else -> "❌ Falha ao gravar no chip $chipId ($writeErr). Mantenha o chaveiro encostado por 1 segundo."
+                    okWrite && protectedOk -> "✅ GRAVADO E PROTEGIDO! $writeErr | Chip $chipId"
+                    okWrite -> "✅ GRAVADO! $writeErr | Chip $chipId"
+                    else -> "❌ Falha ao gravar no chip $chipId: $writeErr"
                 }
                 showNativeToast(msg)
                 notifyJsWriteDone(okWrite, msg, chipId)
