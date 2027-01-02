@@ -470,29 +470,47 @@ img {
   box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
 }
 
-/* ---------- Botão Editar Discreto na Página Pública NFC (Imagem 2) ---------- */
-.nfc-edit-pill {
+/* ---------- Botões Editar + Site na Página Pública NFC ---------- */
+.nfc-left-actions {
   position: absolute;
-  left: 20px;
-  bottom: 4px;
+  left: 16px;
+  bottom: -2px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.nfc-edit-pill,
+.nfc-site-pill {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 7px 12px;
-  border-radius: 12px;
+  justify-content: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 10px;
   background: #ffffff;
   border: 1.5px solid #e2e8f0;
   color: #334155;
-  font-size: 0.78rem;
+  font-size: 0.72rem;
   font-weight: 700;
-  box-shadow: 0 6px 14px rgba(15, 23, 42, 0.12);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.1);
   transition: transform 0.15s ease, border-color 0.15s ease;
+  white-space: nowrap;
 }
 
-.nfc-edit-pill:hover {
+.nfc-edit-pill {
+  border-color: #86efac;
+  color: #15803d;
+}
+
+.nfc-site-pill {
+  border-color: #c7d2fe;
+  color: #4338ca;
+}
+
+.nfc-edit-pill:hover,
+.nfc-site-pill:hover {
   transform: translateY(-1px);
-  border-color: var(--primary);
-  color: var(--primary-dark);
 }
 
 .extra-box {

@@ -1,5 +1,5 @@
-import { CONFIG } from './config.js?v=2.000';
-import { db } from './db.js?v=2.000';
+import { CONFIG } from './config.js?v=2.001';
+import { db } from './db.js?v=2.001';
 import {
   CATEGORIES,
   SOCIAL_PLATFORMS,
@@ -12,7 +12,7 @@ import {
   getFlagImageUrl,
   normalizeSlug,
   sanitizeUrl,
-} from './security.js?v=2.000';
+} from './security.js?v=2.001';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -232,7 +232,10 @@ function renderPublicTag(tag) {
       <div class="nfc-hero" style="background:${cat.gradient};padding:22px 22px 66px;"></div>
 
       <div class="nfc-avatar-wrap">
-        <a href="${editHref}" class="nfc-edit-pill" title="Editar esta tag (requer senha da tag)">✏️ Editar</a>
+        <div class="nfc-left-actions">
+          <a href="${editHref}" class="nfc-edit-pill" title="Editar esta tag (requer senha da tag)">✏️ Editar</a>
+          <a href="https://toaki.net.br" target="_blank" rel="noopener noreferrer" class="nfc-site-pill" title="Acessar site TôAki">🌐 toaki.net.br</a>
+        </div>
         <div class="nfc-avatar">
           ${safePhoto ? `<img src="${escapeHtml(safePhoto)}" alt="${escapeHtml(tag.nome_popular)}" />` : escapeHtml(initials)}
         </div>
