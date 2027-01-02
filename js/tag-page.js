@@ -1,5 +1,5 @@
-import { CONFIG } from './config.js?v=1.018';
-import { db } from './db.js?v=1.018';
+import { CONFIG } from './config.js?v=1.020';
+import { db } from './db.js?v=1.020';
 import {
   CATEGORIES,
   SOCIAL_PLATFORMS,
@@ -11,7 +11,7 @@ import {
   getFlagImageUrl,
   normalizeSlug,
   sanitizeUrl,
-} from './security.js?v=1.018';
+} from './security.js?v=1.020';
 
 const $ = (sel) => document.querySelector(sel);
 

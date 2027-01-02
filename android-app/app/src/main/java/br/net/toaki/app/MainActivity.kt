@@ -3,7 +3,7 @@ package br.net.toaki.app
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
-import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -16,6 +16,8 @@ import android.nfc.tech.NdefFormatable
 import android.nfc.tech.NfcA
 import android.os.Build
 import android.os.Bundle
+import android.os.VibrationEffect
+import android.os.Vibrator
 import android.provider.MediaStore
 import android.webkit.GeolocationPermissions
 import android.webkit.JavascriptInterface
@@ -24,6 +26,7 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.biometric.BiometricManager
@@ -36,17 +39,16 @@ import java.io.File
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 
-class MainActivity : AppCompatActivity() {
+class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
 
     private lateinit var webView: WebView
     private var nfcAdapter: NfcAdapter? = null
-    private var pendingIntent: PendingIntent? = null
 
-    private var nfcMode: String = "SCAN" // SCAN, WRITE, RESET
-    private var pendingWriteUrl: String = ""
-    private var pendingPassword: String = ""
-    private var pendingProtectChip: Boolean = false
-    private var pendingExpectedChipId: String = ""
+    @Volatile private var nfcMode: String = "SCAN" // SCAN, WRITE, RESET
+    @Volatile private var pendingWriteUrl: String = ""
+    @Volatile private var pendingPassword: String = ""
+    @Volatile private var pendingProtectChip: Boolean = false
+    @Volatile private var pendingExpectedChipId: String = ""
 
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private var cameraPhotoUri: Uri? = null
@@ -76,19 +78,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
 
         requestRuntimePermissions()
-
         nfcAdapter = NfcAdapter.getDefaultAdapter(this)
-        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            PendingIntent.FLAG_MUTABLE
-        } else {
-            0
-        }
-        pendingIntent = PendingIntent.getActivity(
-            this,
-            0,
-            Intent(this, javaClass).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            flags
-        )
 
         webView = WebView(this).apply {
             settings.javaScriptEnabled = true
@@ -196,35 +186,51 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // Usa enableReaderMode (mesmo mecanismo do NFC Tools!)
+    // Impede a tela "Nova marca digitalizada / Tipo de marca desconhecido" do Android
     override fun onResume() {
         super.onResume()
-        nfcAdapter?.enableForegroundDispatch(this, pendingIntent, null, null)
+        val flags = NfcAdapter.FLAG_READER_NFC_A or
+            NfcAdapter.FLAG_READER_NFC_B or
+            NfcAdapter.FLAG_READER_NFC_F or
+            NfcAdapter.FLAG_READER_NFC_V
+        val extras = Bundle().apply {
+            putInt(NfcAdapter.EXTRA_READER_PRESENCE_CHECK_DELAY, 250)
+        }
+        nfcAdapter?.enableReaderMode(this, this, flags, extras)
     }
 
     override fun onPause() {
         super.onPause()
-        nfcAdapter?.disableForegroundDispatch(this)
+        nfcAdapter?.disableReaderMode(this)
     }
 
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        val tag: Tag? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            intent.getParcelableExtra(NfcAdapter.EXTRA_TAG, Tag::class.java)
-        } else {
+    override fun onTagDiscovered(tag: Tag) {
+        handleNfcTag(tag)
+    }
+
+    private fun vibrateFeedback(ms: Long = 80L) {
+        try {
             @Suppress("DEPRECATION")
-            intent.getParcelableExtra(NfcAdapter.EXTRA_TAG)
-        }
-        if (tag != null) {
-            handleNfcTag(tag)
+            val v = getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator ?: return
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                v.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE))
+            } else {
+                @Suppress("DEPRECATION")
+                v.vibrate(ms)
+            }
+        } catch (_: Exception) {
+            // ignora
         }
     }
 
     // ============================================================
-    // MOTOR NFC ESTILO NFC TOOLS (NTAG213 / NTAG215 / NTAG216)
+    // MOTOR NFC ESTILO NFC TOOLS (NTAG213 / NTAG215 / NTAG216 + RAW TLV)
     // ============================================================
 
     private data class NtagSpec(
         val model: String,
+        val ccByte2: Byte, // 0x12 (NTAG213), 0x3E (NTAG215), 0x6D (NTAG216)
         val cfg0Page: Int, // AUTH0
         val cfg1Page: Int, // ACCESS
         val pwdPage: Int,  // PWD (4 bytes)
@@ -242,9 +248,9 @@ class MainActivity : AppCompatActivity() {
             val ver = nfcA.transceive(byteArrayOf(0x60))
             if (ver != null && ver.size >= 7) {
                 when (ver[6].toInt() and 0xFF) {
-                    0x0F -> NtagSpec("NTAG213", 0x29, 0x2A, 0x2B, 0x2C)
-                    0x11 -> NtagSpec("NTAG215", 0x83, 0x84, 0x85, 0x86)
-                    0x13 -> NtagSpec("NTAG216", 0xE3, 0xE4, 0xE5, 0xE6)
+                    0x0F -> NtagSpec("NTAG213", 0x12, 0x29, 0x2A, 0x2B, 0x2C)
+                    0x11 -> NtagSpec("NTAG215", 0x3E, 0x83, 0x84, 0x85, 0x86)
+                    0x13 -> NtagSpec("NTAG216", 0x6D, 0xE3, 0xE4, 0xE5, 0xE6)
                     else -> null
                 }
             } else null
@@ -265,7 +271,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun isNtagPasswordProtected(tag: Tag): Pair<String, Boolean> {
-        val nfcA = NfcA.get(tag) ?: return Pair("Desconhecido", false)
+        val nfcA = NfcA.get(tag) ?: return Pair("ISO 14443", false)
         return try {
             nfcA.connect()
             val spec = detectNtagSpec(nfcA)
@@ -278,16 +284,115 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             nfcA.close()
-            Pair(spec?.model ?: "ISO 14443-3A", protected)
+            Pair(spec?.model ?: "NfcA / NTAG", protected)
         } catch (_: Exception) {
             try { nfcA.close() } catch (_: Exception) {}
-            Pair("ISO 14443-3A", false)
+            Pair("NfcA / NTAG", false)
         }
     }
 
     /**
-     * Aplica proteção de escrita por senha em HARDWARE (leitura continua livre!)
+     * Grava NDEF URI usando padrão universal NFC Tools (prefixo 0x04 = https://)
+     * 1º tenta Ndef.writeNdefMessage
+     * 2º tenta NdefFormatable.format
+     * 3º fallback RAW NTAG (grava CC na pág 3 + TLV NDEF a partir da pág 4 via NfcA 0xA2!)
      */
+    private fun writeUriNdefUniversal(tag: Tag, fullUrl: String): Pair<Boolean, String> {
+        val cleanUrl = if (fullUrl.startsWith("http://") || fullUrl.startsWith("https://")) {
+            fullUrl.trim()
+        } else {
+            "https://${fullUrl.trim()}"
+        }
+        val uriRecord = NdefRecord.createUri(cleanUrl)
+        val message = NdefMessage(arrayOf(uriRecord))
+
+        // Tentativa 1: Ndef padrão
+        val ndef = Ndef.get(tag)
+        if (ndef != null) {
+            try {
+                ndef.connect()
+                if (!ndef.isWritable) {
+                    ndef.close()
+                    return Pair(false, "Tag está travada (somente leitura)")
+                }
+                val bytes = message.toByteArray()
+                if (ndef.maxSize > 0 && bytes.size > ndef.maxSize) {
+                    ndef.close()
+                    return Pair(false, "Link maior que a memória (${bytes.size}/${ndef.maxSize} bytes)")
+                }
+                ndef.writeNdefMessage(message)
+                ndef.close()
+                return Pair(true, "")
+            } catch (e: Exception) {
+                try { ndef.close() } catch (_: Exception) {}
+                // cai para tentativa 3 (RAW NfcA)
+            }
+        }
+
+        // Tentativa 2: NdefFormatable (tags virgens formatáveis)
+        val formatable = NdefFormatable.get(tag)
+        if (formatable != null) {
+            try {
+                formatable.connect()
+                formatable.format(message)
+                formatable.close()
+                return Pair(true, "")
+            } catch (_: Exception) {
+                try { formatable.close() } catch (_: Exception) {}
+            }
+        }
+
+        // Tentativa 3: Gravação RAW NTAG (CC na página 3 + TLV NDEF a partir da página 4)
+        val nfcA = NfcA.get(tag) ?: return Pair(false, "Chip não suporta gravação NDEF")
+        return try {
+            nfcA.connect()
+            val spec = detectNtagSpec(nfcA)
+            val cc2: Byte = spec?.ccByte2 ?: 0x12 // default 144 bytes (NTAG213)
+            // Garante Capability Container (página 3) se estiver zerado
+            val p3 = nfcA.transceive(byteArrayOf(0x30, 0x03))
+            if (p3 == null || p3.size < 4 || (p3[0].toInt() and 0xFF) != 0xE1) {
+                nfcA.transceive(byteArrayOf(0xA2.toByte(), 0x03, 0xE1.toByte(), 0x10, cc2, 0x00))
+            }
+
+            // Monta TLV: 0x03 + length + ndefBytes + 0xFE
+            val ndefBytes = message.toByteArray()
+            val tlv = mutableListOf<Byte>()
+            tlv.add(0x03)
+            if (ndefBytes.size < 0xFF) {
+                tlv.add(ndefBytes.size.toByte())
+            } else {
+                tlv.add(0xFF.toByte())
+                tlv.add(((ndefBytes.size shr 8) and 0xFF).toByte())
+                tlv.add((ndefBytes.size and 0xFF).toByte())
+            }
+            for (b in ndefBytes) tlv.add(b)
+            tlv.add(0xFE.toByte())
+            while (tlv.size % 4 != 0) tlv.add(0x00)
+
+            var page = 4
+            var i = 0
+            while (i < tlv.size) {
+                nfcA.transceive(
+                    byteArrayOf(
+                        0xA2.toByte(),
+                        page.toByte(),
+                        tlv[i],
+                        tlv[i + 1],
+                        tlv[i + 2],
+                        tlv[i + 3]
+                    )
+                )
+                page++
+                i += 4
+            }
+            nfcA.close()
+            Pair(true, "")
+        } catch (e: Exception) {
+            try { nfcA.close() } catch (_: Exception) {}
+            Pair(false, e.message ?: "Erro de comunicação NFC")
+        }
+    }
+
     private fun applyNtagWritePassword(tag: Tag, password: String): Boolean {
         if (password.isEmpty()) return false
         val nfcA = NfcA.get(tag) ?: return false
@@ -298,15 +403,11 @@ class MainActivity : AppCompatActivity() {
                 return false
             }
             val pwd = derivePwdBytes(password)
-            // 1. Grava PWD (4 bytes)
             nfcA.transceive(byteArrayOf(0xA2.toByte(), spec.pwdPage.toByte(), pwd[0], pwd[1], pwd[2], pwd[3]))
-            // 2. Grava PACK (2 bytes: 'T', 'A' + 0x00, 0x00)
             nfcA.transceive(byteArrayOf(0xA2.toByte(), spec.packPage.toByte(), 0x54, 0x41, 0x00, 0x00))
-            // 3. Lê página cfg1 (ACCESS) e garante PROT=0 (leitura livre, escrita protegida)
             val cfg1 = nfcA.transceive(byteArrayOf(0x30, spec.cfg1Page.toByte()))
             val accessByte = if (cfg1 != null && cfg1.isNotEmpty()) (cfg1[0].toInt() and 0x7F).toByte() else 0x00
             nfcA.transceive(byteArrayOf(0xA2.toByte(), spec.cfg1Page.toByte(), accessByte, 0x00, 0x00, 0x00))
-            // 4. Lê página cfg0 e seta AUTH0 = 0x04 (protege gravação a partir da página 4)
             val cfg0 = nfcA.transceive(byteArrayOf(0x30, spec.cfg0Page.toByte()))
             val b0 = if (cfg0 != null && cfg0.size >= 3) cfg0[0] else 0x04
             val b1 = if (cfg0 != null && cfg0.size >= 3) cfg0[1] else 0x00
@@ -320,9 +421,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /**
-     * Remove proteção de senha do chip NTAG autenticando antes com a senha da tag
-     */
     private fun removeNtagWritePassword(tag: Tag, password: String): Boolean {
         val nfcA = NfcA.get(tag) ?: return true
         return try {
@@ -338,12 +436,34 @@ class MainActivity : AppCompatActivity() {
                     nfcA.close()
                     return false
                 }
-                val b0 = cfg0[0]
-                val b1 = cfg0[1]
-                val b2 = cfg0[2]
-                // AUTH0 = 0xFF desativa proteção de senha
-                nfcA.transceive(byteArrayOf(0xA2.toByte(), spec.cfg0Page.toByte(), b0, b1, b2, 0xFF.toByte()))
+                nfcA.transceive(byteArrayOf(0xA2.toByte(), spec.cfg0Page.toByte(), cfg0[0], cfg0[1], cfg0[2], 0xFF.toByte()))
             }
+            nfcA.close()
+            true
+        } catch (_: Exception) {
+            try { nfcA.close() } catch (_: Exception) {}
+            false
+        }
+    }
+
+    private fun eraseNdefTag(tag: Tag): Boolean {
+        val emptyMsg = NdefMessage(arrayOf(NdefRecord(NdefRecord.TNF_EMPTY, ByteArray(0), ByteArray(0), ByteArray(0))))
+        val ndef = Ndef.get(tag)
+        if (ndef != null) {
+            try {
+                ndef.connect()
+                ndef.writeNdefMessage(emptyMsg)
+                ndef.close()
+                return true
+            } catch (_: Exception) {
+                try { ndef.close() } catch (_: Exception) {}
+            }
+        }
+        val nfcA = NfcA.get(tag) ?: return false
+        return try {
+            nfcA.connect()
+            // Escreve TLV vazio (03 00 FE 00) na página 4
+            nfcA.transceive(byteArrayOf(0xA2.toByte(), 0x04, 0x03, 0x00, 0xFE.toByte(), 0x00))
             nfcA.close()
             true
         } catch (_: Exception) {
@@ -358,46 +478,46 @@ class MainActivity : AppCompatActivity() {
         when (nfcMode) {
             "WRITE" -> {
                 if (pendingExpectedChipId.isNotEmpty() && !chipId.equals(pendingExpectedChipId, ignoreCase = true)) {
-                    notifyJsResult(false, "⚠️ Chip diferente! Esperado: $pendingExpectedChipId, lido: $chipId. Aproxime a tag correta.")
+                    notifyJsResult(false, "⚠️ Chip diferente! Esperado: $pendingExpectedChipId, lido: $chipId.")
                     return
                 }
-                // Se já estava protegido com a mesma senha, destrava antes de gravar
                 if (pendingPassword.isNotEmpty()) {
                     removeNtagWritePassword(tag, pendingPassword)
                 }
-                val cleanUrl = if (pendingWriteUrl.startsWith("http://") || pendingWriteUrl.startsWith("https://")) {
-                    pendingWriteUrl
-                } else {
-                    "https://$pendingWriteUrl"
-                }
-                val uriRecord = NdefRecord.createUri(cleanUrl)
-                val (okWrite, writeErr) = writeNdefMessageDetailed(tag, NdefMessage(arrayOf(uriRecord)))
+                val (okWrite, writeErr) = writeUriNdefUniversal(tag, pendingWriteUrl)
                 var protectedOk = false
                 if (okWrite && pendingProtectChip && pendingPassword.isNotEmpty()) {
                     protectedOk = applyNtagWritePassword(tag, pendingPassword)
                 }
                 nfcMode = "SCAN"
                 pendingExpectedChipId = ""
+                if (okWrite) vibrateFeedback(120L)
                 val msg = when {
-                    okWrite && protectedOk -> "✅ Gravado! Link $cleanUrl associado e protegido no chip $chipId!"
-                    okWrite -> "✅ Gravado! Link $cleanUrl gravado no chip $chipId! Já pode testar aproximando qualquer celular."
-                    else -> "❌ Falha ao gravar no chip $chipId ($writeErr). Encoste firme e tente novamente."
+                    okWrite && protectedOk -> "✅ GRAVADO E PROTEGIDO! $pendingWriteUrl no chip $chipId!"
+                    okWrite -> "✅ GRAVADO COM SUCESSO! $pendingWriteUrl no chip $chipId! Já pode testar encostando o celular."
+                    else -> "❌ Falha ao gravar no chip $chipId ($writeErr). Mantenha o chaveiro encostado por 1 segundo."
                 }
+                showNativeToast(msg)
                 notifyJsWriteDone(okWrite, msg, chipId)
             }
             "RESET" -> {
                 val unlocked = removeNtagWritePassword(tag, pendingPassword)
                 if (!unlocked) {
                     nfcMode = "SCAN"
-                    notifyJsResult(false, "🔒 Senha do chip NFC incorreta! Não foi possível destravar a tag.")
+                    val err = "🔒 Senha do chip NFC incorreta! Não foi possível destravar."
+                    showNativeToast(err)
+                    notifyJsResult(false, err)
                     return
                 }
-                val emptyRecord = NdefRecord(NdefRecord.TNF_EMPTY, ByteArray(0), ByteArray(0), ByteArray(0))
-                val ok = writeNdefMessage(tag, NdefMessage(arrayOf(emptyRecord)))
+                val ok = eraseNdefTag(tag)
                 nfcMode = "SCAN"
-                notifyJsResult(ok, if (ok) "✅ Chip NFC ($chipId) destravado e zerado com sucesso!" else "Aproxime novamente para zerar o chip.")
+                if (ok) vibrateFeedback(100L)
+                val msg = if (ok) "✅ Chip NFC ($chipId) zerado com sucesso!" else "Aproxime novamente para zerar o chip."
+                showNativeToast(msg)
+                notifyJsResult(ok, msg)
             }
             else -> {
+                vibrateFeedback(50L)
                 val info = inspectTagFull(tag, chipId)
                 val safeJson = JSONObject.quote(info.toString())
                 val safeId = JSONObject.quote(chipId)
@@ -457,38 +577,10 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun writeNdefMessageDetailed(tag: Tag, message: NdefMessage): Pair<Boolean, String> {
-        return try {
-            val ndef = Ndef.get(tag)
-            if (ndef != null) {
-                ndef.connect()
-                if (!ndef.isWritable) {
-                    ndef.close()
-                    return Pair(false, "Tag somente leitura")
-                }
-                val size = message.toByteArray().size
-                if (ndef.maxSize > 0 && size > ndef.maxSize) {
-                    ndef.close()
-                    return Pair(false, "Link maior que a memória da tag ($size > ${ndef.maxSize} bytes)")
-                }
-                ndef.writeNdefMessage(message)
-                ndef.close()
-                Pair(true, "")
-            } else {
-                val formatable = NdefFormatable.get(tag)
-                    ?: return Pair(false, "Chip não suporta NDEF")
-                formatable.connect()
-                formatable.format(message)
-                formatable.close()
-                Pair(true, "")
-            }
-        } catch (e: Exception) {
-            Pair(false, e.message ?: "Erro de comunicação NFC")
+    private fun showNativeToast(msg: String) {
+        runOnUiThread {
+            Toast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show()
         }
-    }
-
-    private fun writeNdefMessage(tag: Tag, message: NdefMessage): Boolean {
-        return writeNdefMessageDetailed(tag, message).first
     }
 
     private fun notifyJsResult(ok: Boolean, msg: String) {
@@ -529,7 +621,9 @@ class MainActivity : AppCompatActivity() {
             pendingWriteUrl = url
             pendingPassword = ""
             pendingProtectChip = false
+            pendingExpectedChipId = ""
             nfcMode = "WRITE"
+            showNativeToast("📡 Encoste a tag NFC atrás do celular agora para gravar!")
         }
 
         @JavascriptInterface
@@ -539,6 +633,7 @@ class MainActivity : AppCompatActivity() {
             pendingProtectChip = protectChip
             pendingExpectedChipId = ""
             nfcMode = "WRITE"
+            showNativeToast("📡 Encoste a tag NFC atrás do celular agora para gravar!")
         }
 
         @JavascriptInterface
@@ -548,18 +643,21 @@ class MainActivity : AppCompatActivity() {
             pendingPassword = password
             pendingProtectChip = protectChip
             nfcMode = "WRITE"
+            showNativeToast("📡 Encoste o chaveiro NFC atrás do celular AGORA!")
         }
 
         @JavascriptInterface
         fun resetTag() {
             pendingPassword = ""
             nfcMode = "RESET"
+            showNativeToast("📡 Encoste o chaveiro NFC para resetar!")
         }
 
         @JavascriptInterface
         fun resetTagWithPassword(password: String) {
             pendingPassword = password
             nfcMode = "RESET"
+            showNativeToast("📡 Encoste o chaveiro NFC para destravar e resetar!")
         }
     }
 
