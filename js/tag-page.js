@@ -1,5 +1,5 @@
-import { CONFIG } from './config.js?v=3.000';
-import { db } from './db.js?v=3.000';
+import { CONFIG } from './config.js?v=3.001';
+import { db } from './db.js?v=3.001';
 import {
   CATEGORIES,
   SOCIAL_PLATFORMS,
@@ -8,11 +8,11 @@ import {
   buildWhatsAppUrl,
   downloadVCard,
   escapeHtml,
-  formatPhoneBR,
+  formatPhoneByCountry,
   getFlagImageUrl,
   normalizeSlug,
   sanitizeUrl,
-} from './security.js?v=3.000';
+} from './security.js?v=3.001';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -66,7 +66,7 @@ async function init() {
       return;
     }
 
-    document.title = `${tag.nome_popular || tag.nome} • TôAki NFC`;
+    document.title = `${tag.nome_popular || tag.nome} • toaki NFC`;
     renderPublicTag(tag);
   } catch (err) {
     $('#nfc-loading').innerHTML = `
@@ -123,7 +123,7 @@ function renderPublicTag(tag) {
       const label = r.label || meta.label;
       return `
         <a class="social-tile" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">
-          <span class="social-tile-icon" style="background:${meta.color};">${meta.icon}</span>
+          <span class="social-tile-icon">${meta.icon}</span>
           <span class="social-tile-text">${escapeHtml(label)}</span>
         </a>
       `;
@@ -134,18 +134,16 @@ function renderPublicTag(tag) {
     .map((ph, i) => {
       const wa = buildWhatsAppUrl(ph, waMsg, ddi);
       const tel = buildTelUrl(ph, ddi);
+      const formatted = formatPhoneByCountry(ph, countryCode, ddi);
       return `
         <div class="info-row" style="align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
-          <div style="display:flex;align-items:center;gap:8px;">
-            <span class="info-row-icon">📱</span>
-            <div>
-              <span class="info-row-label">Telefone ${phones.length > 1 ? i + 1 : '/ WhatsApp'}</span>
-              <span class="info-row-val">${flagImg} +${escapeHtml(ddi)} ${escapeHtml(formatPhoneBR(ph))}</span>
-            </div>
+          <div>
+            <span class="info-row-label">Telefone ${phones.length > 1 ? i + 1 : '/ WhatsApp'}</span>
+            <span class="info-row-val">${flagImg} +${escapeHtml(ddi)} ${escapeHtml(formatted)}</span>
           </div>
           <div style="display:flex;gap:6px;">
-            <a class="btn btn-whatsapp btn-sm" href="${escapeHtml(wa)}" target="_blank" rel="noopener noreferrer">💬 Zap</a>
-            <a class="btn btn-secondary btn-sm" href="${escapeHtml(tel)}">📞</a>
+            <a class="btn btn-nfc-accent btn-sm" href="${escapeHtml(wa)}" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+            <a class="btn btn-secondary btn-sm" href="${escapeHtml(tel)}">Ligar</a>
           </div>
         </div>
       `;
@@ -156,16 +154,17 @@ function renderPublicTag(tag) {
     .map((c) => {
       const tel = buildTelUrl(c.telefone, ddi);
       const wa = buildWhatsAppUrl(c.telefone, `URGENTE! Encontrei a tag NFC de "${tag.nome_popular || tag.nome}".`, ddi);
+      const formatted = formatPhoneByCountry(c.telefone, countryCode, ddi);
       return `
-        <div class="emergency-box" style="padding:10px 0;border-bottom:1px solid #fecaca;">
+        <div class="emergency-box">
           <div>
-            <strong style="font-size:0.95rem;">${escapeHtml(c.nome || 'Responsável')}</strong>
+            <strong style="font-size:0.94rem;color:var(--text);">${escapeHtml(c.nome || 'Responsável')}</strong>
             ${c.relacao ? `<span class="relation-pill">${escapeHtml(c.relacao)}</span>` : ''}
-            ${c.telefone ? `<div style="font-size:0.86rem;color:#7f1d1d;font-weight:600;margin-top:2px;">${flagImg} +${escapeHtml(ddi)} ${escapeHtml(formatPhoneBR(c.telefone))}</div>` : ''}
+            ${c.telefone ? `<div style="font-size:0.84rem;color:var(--text-muted);font-weight:600;margin-top:3px;">${flagImg} +${escapeHtml(ddi)} ${escapeHtml(formatted)}</div>` : ''}
           </div>
           <div style="display:flex;gap:6px;">
-            ${tel ? `<a class="btn btn-danger btn-sm" href="${escapeHtml(tel)}">📞 Ligar</a>` : ''}
-            ${wa ? `<a class="btn btn-whatsapp btn-sm" href="${escapeHtml(wa)}" target="_blank" rel="noopener noreferrer">💬 Zap</a>` : ''}
+            ${tel ? `<a class="btn btn-nfc-emg btn-sm" href="${escapeHtml(tel)}">Ligar</a>` : ''}
+            ${wa ? `<a class="btn btn-nfc-accent btn-sm" href="${escapeHtml(wa)}" target="_blank" rel="noopener noreferrer">WhatsApp</a>` : ''}
           </div>
         </div>
       `;
@@ -203,7 +202,7 @@ function renderPublicTag(tag) {
                 ${r.isUrl
                   ? `<a class="info-row-val" href="${escapeHtml(sanitizeUrl(r.val))}" target="_blank" rel="noopener noreferrer" style="color:var(--primary-dark);">${escapeHtml(r.val)}</a>`
                   : r.isTel
-                    ? `<a class="info-row-val" href="${escapeHtml(buildTelUrl(r.val, ddi))}" style="color:var(--whatsapp-dark);">${flagImg} +${escapeHtml(ddi)} ${escapeHtml(formatPhoneBR(r.val))}</a>`
+                    ? `<a class="info-row-val" href="${escapeHtml(buildTelUrl(r.val, ddi))}" style="color:var(--primary);">${flagImg} +${escapeHtml(ddi)} ${escapeHtml(formatPhoneByCountry(r.val, countryCode, ddi))}</a>`
                     : `<span class="info-row-val">${escapeHtml(r.val)}</span>`}
               </div>
             </div>
@@ -229,12 +228,12 @@ function renderPublicTag(tag) {
     ` : ''}
 
     <main class="nfc-card">
-      <div class="nfc-hero" style="background:${cat.gradient};padding:22px 22px 66px;"></div>
+      <div class="nfc-hero"></div>
 
       <div class="nfc-avatar-wrap">
         <div class="nfc-left-actions">
-          <a href="${editHref}" class="nfc-edit-pill" title="Editar esta tag (requer senha da tag)">✏️ Editar</a>
-          <a href="https://toaki.net.br" target="_blank" rel="noopener noreferrer" class="nfc-site-pill" title="Acessar site TôAki">🌐 toaki.net.br</a>
+          <a href="${editHref}" class="nfc-edit-pill" title="Editar esta tag (requer senha da tag)">Editar</a>
+          <a href="https://toaki.net.br" target="_blank" rel="noopener noreferrer" class="nfc-site-pill" title="Acessar site toaki">toaki.net.br</a>
         </div>
         <div class="nfc-avatar">
           ${safePhoto ? `<img src="${escapeHtml(safePhoto)}" alt="${escapeHtml(tag.nome_popular)}" />` : escapeHtml(initials)}
@@ -250,9 +249,9 @@ function renderPublicTag(tag) {
           ${show('nome') ? `<p class="nfc-fullname">${escapeHtml(tag.nome)}</p>` : ''}
 
           <div class="nfc-meta-chips">
-            ${locText ? `<span class="meta-chip">📍 ${escapeHtml(locText)}</span>` : ''}
-            ${show('profissao') && tag.profissao ? `<span class="meta-chip">💼 ${escapeHtml(tag.profissao)}</span>` : ''}
-            ${show('tipagem_sanguinea') && tag.tipagem_sanguinea ? `<span class="meta-chip blood">🩸 Tipo ${escapeHtml(tag.tipagem_sanguinea)}</span>` : ''}
+            ${locText ? `<span class="meta-chip">${escapeHtml(locText)}</span>` : ''}
+            ${show('profissao') && tag.profissao ? `<span class="meta-chip">${escapeHtml(tag.profissao)}</span>` : ''}
+            ${show('tipagem_sanguinea') && tag.tipagem_sanguinea ? `<span class="meta-chip blood">Tipo ${escapeHtml(tag.tipagem_sanguinea)}</span>` : ''}
           </div>
         </header>
 
@@ -260,43 +259,43 @@ function renderPublicTag(tag) {
         <section class="nfc-actions">
           ${tag.categoria === 'cartao_virtual' ? `
             <button type="button" class="btn btn-vcard btn-lg btn-block" id="btn-download-vcf">
-              📇 Salvar Contato na Agenda (.vcf)
+              Salvar Contato na Agenda (.vcf)
             </button>
           ` : ''}
 
           ${mainWaUrl ? `
-            <a class="btn btn-whatsapp btn-lg btn-block" href="${escapeHtml(mainWaUrl)}" target="_blank" rel="noopener noreferrer">
-              💬 Chamar no WhatsApp
+            <a class="btn btn-primary btn-lg btn-block" href="${escapeHtml(mainWaUrl)}" target="_blank" rel="noopener noreferrer">
+              Chamar no WhatsApp
             </a>
           ` : ''}
 
           ${firstEmgPhone ? `
-            <button type="button" class="btn btn-gps btn-lg btn-block" id="btn-send-gps">
-              📍 Enviar minha localização
+            <button type="button" class="btn btn-nfc-soft btn-lg btn-block" id="btn-send-gps">
+              Enviar minha localização
             </button>
           ` : ''}
 
           <div class="nfc-actions-row">
             ${firstEmgTelUrl ? `
-              <a class="btn btn-danger" href="${escapeHtml(firstEmgTelUrl)}">
-                🚨 Ligar Emergência
+              <a class="btn btn-nfc-emg" href="${escapeHtml(firstEmgTelUrl)}">
+                Ligar Emergência
               </a>
             ` : ''}
             ${mainPhone ? `
-              <a class="btn btn-secondary" href="${escapeHtml(buildTelUrl(mainPhone, ddi))}">
-                📞 Ligar Dono
+              <a class="btn btn-nfc-soft" href="${escapeHtml(buildTelUrl(mainPhone, ddi))}">
+                Ligar Responsável
               </a>
             ` : ''}
           </div>
         </section>
 
-        <!-- Dados Específicos da Aplicação (Cartão Virtual, Pet, PCD, Idoso, Mochila, Mala) -->
+        <!-- Dados Específicos da Aplicação -->
         ${extraSectionHtml}
 
         <!-- Cuidados Especiais -->
         ${tag.cuidados_especiais ? `
           <section class="nfc-section care">
-            <h2 class="nfc-section-title">⚠️ Cuidados Especiais & Observações</h2>
+            <h2 class="nfc-section-title">Cuidados Especiais</h2>
             <p class="care-text">${escapeHtml(tag.cuidados_especiais)}</p>
           </section>
         ` : ''}
@@ -304,7 +303,7 @@ function renderPublicTag(tag) {
         <!-- Contatos de Emergência (até 3) -->
         ${emgs.length ? `
           <section class="nfc-section emergency">
-            <h2 class="nfc-section-title">🆘 Contatos de Emergência</h2>
+            <h2 class="nfc-section-title">Contatos de Emergência</h2>
             <div>${emgListHtml}</div>
           </section>
         ` : ''}
@@ -312,7 +311,7 @@ function renderPublicTag(tag) {
         <!-- Telefones, E-mail e Endereço -->
         ${(phones.length || showEmail || showAddr) ? `
           <section class="nfc-section">
-            <h2 class="nfc-section-title">📋 Informações de Contato</h2>
+            <h2 class="nfc-section-title">Informações de Contato</h2>
             <div class="info-list">
               ${phonesListHtml}
               ${showEmail ? `

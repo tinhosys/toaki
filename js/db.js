@@ -5,8 +5,8 @@
  * - Modo Supabase (Produção): Supabase Auth + Tabela `tags` com RLS + RPC `get_public_tag`
  * - Modo Demo Local (Fallback): localStorage com 3 tags de exemplo prontas para testar
  */
-import { CONFIG, isSupabaseConfigured } from './config.js?v=3.000';
-import { CATEGORIES, isValidSlug, normalizeSlug, onlyDigits, sanitizeUrl, sha256Hex } from './security.js?v=3.000';
+import { CONFIG, isSupabaseConfigured } from './config.js?v=3.001';
+import { CATEGORIES, isValidSlug, normalizeSlug, onlyDigits, sanitizeUrl, sha256Hex } from './security.js?v=3.001';
 
 const DEMO_STORAGE_KEY = 'toaki_tags_v1';
 const DEMO_CLIENTES_KEY = 'toaki_clientes_v1';

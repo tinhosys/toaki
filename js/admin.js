@@ -1,5 +1,5 @@
-import { CONFIG } from './config.js?v=3.000';
-import { auth, db } from './db.js?v=3.000';
+import { CONFIG } from './config.js?v=3.001';
+import { auth, db } from './db.js?v=3.001';
 import {
   CATEGORIES,
   EMERGENCY_RELATIONS,
@@ -10,14 +10,16 @@ import {
   compressImageFile,
   escapeHtml,
   fetchCountriesWithDdi,
-  formatPhoneBR,
+  formatPhoneByCountry,
   generateRandomPin4,
+  getCountryPhoneMask,
   getFlagImageUrl,
   maskCpfCnpj,
   maskPhoneInputValue,
   normalizeSlug,
-} from './security.js?v=3.000';
-import { downloadStaticTagHtml } from './static-export.js?v=3.000';
+  syncPhoneInputsCountry,
+} from './security.js?v=3.001';
+import { downloadStaticTagHtml } from './static-export.js?v=3.001';
 
 // Estado em memória
 let allTags = [];
@@ -455,7 +457,7 @@ function renderTags() {
 
       <div style="font-size:0.83rem;color:var(--text-muted);display:flex;flex-wrap:wrap;gap:10px;">
         ${tag.nfc_chip_id ? `<span title="ID do Chip NFC">🪪 ${escapeHtml(tag.nfc_chip_id)}</span>` : ''}
-        ${tag.telefone ? `<span>📱 ${escapeHtml(formatPhoneBR(tag.telefone))}</span>` : ''}
+        ${tag.telefone ? `<span>📱 +${escapeHtml(tag.ddi || '55')} ${escapeHtml(formatPhoneByCountry(tag.telefone, tag.pais || 'BR', tag.ddi || '55'))}</span>` : ''}
         ${tag.cidade ? `<span>📍 ${escapeHtml(tag.cidade)}${tag.uf ? '/' + escapeHtml(tag.uf) : ''}</span>` : ''}
         ${tag.tipagem_sanguinea ? `<span>🩸 ${escapeHtml(tag.tipagem_sanguinea)}</span>` : ''}
       </div>
@@ -960,6 +962,8 @@ function updateAllDdiBadges() {
   document.querySelectorAll('.c-ddi-code').forEach((span) => {
     span.textContent = `+${selectedCountry.ddi}`;
   });
+  const phoneInputs = document.querySelectorAll('.c-phone-input, .c-emg-tel, #c-dynamic-extra input[type="tel"]');
+  syncPhoneInputsCountry(phoneInputs, selectedCountry.code);
 }
 
 function addCreatePhoneRow(value = '') {
@@ -969,6 +973,7 @@ function addCreatePhoneRow(value = '') {
     return;
   }
   const idx = list.children.length;
+  const { placeholder, maxLength } = getCountryPhoneMask(selectedCountry.code);
   const row = document.createElement('div');
   row.className = 'phone-row';
   row.innerHTML = `
@@ -976,10 +981,10 @@ function addCreatePhoneRow(value = '') {
       <img class="country-flag-img c-ddi-flag" src="${getFlagImageUrl(selectedCountry.code)}" alt="" />
       <span class="c-ddi-code">+${escapeHtml(selectedCountry.ddi)}</span>
     </span>
-    <input type="tel" class="c-phone-input" ${idx === 0 ? 'required' : ''} placeholder="(00) 0 0000-0000" maxlength="16" inputmode="numeric" value="${escapeHtml(maskPhoneInputValue(value))}" style="flex:1;" />
+    <input type="tel" class="c-phone-input" ${idx === 0 ? 'required' : ''} placeholder="${escapeHtml(placeholder)}" maxlength="${maxLength}" inputmode="numeric" value="${escapeHtml(maskPhoneInputValue(value, selectedCountry.code))}" style="flex:1;" />
     ${idx > 0 ? '<button type="button" class="btn btn-danger-soft btn-sm c-rm-phone">✕</button>' : ''}
   `;
-  attachPhoneMask(row.querySelector('.c-phone-input'));
+  attachPhoneMask(row.querySelector('.c-phone-input'), () => selectedCountry.code);
   row.querySelector('.c-rm-phone')?.addEventListener('click', () => row.remove());
   list.appendChild(row);
 }
@@ -1016,7 +1021,7 @@ function addCreateEmgRow(item = { nome: '', relacao: 'Pai', telefone: '' }) {
         <img class="country-flag-img c-ddi-flag" src="${getFlagImageUrl(selectedCountry.code)}" alt="" />
         <span class="c-ddi-code">+${escapeHtml(selectedCountry.ddi)}</span>
       </span>
-      <input type="tel" class="c-emg-tel" placeholder="(00) 0 0000-0000" maxlength="16" inputmode="numeric" value="${escapeHtml(maskPhoneInputValue(item.telefone || ''))}" style="flex:1;" />
+      <input type="tel" class="c-emg-tel" placeholder="${escapeHtml(getCountryPhoneMask(selectedCountry.code).placeholder)}" maxlength="${getCountryPhoneMask(selectedCountry.code).maxLength}" inputmode="numeric" value="${escapeHtml(maskPhoneInputValue(item.telefone || '', selectedCountry.code))}" style="flex:1;" />
     </div>
     ${idx > 0 ? '<button type="button" class="btn btn-danger-soft btn-sm c-rm-emg">✕</button>' : '<span style="width:32px;"></span>'}
   `;
@@ -1025,7 +1030,7 @@ function addCreateEmgRow(item = { nome: '', relacao: 'Pai', telefone: '' }) {
   relSel.addEventListener('change', () => {
     relCustom.classList.toggle('hidden', relSel.value !== 'Outro');
   });
-  attachPhoneMask(row.querySelector('.c-emg-tel'));
+  attachPhoneMask(row.querySelector('.c-emg-tel'), () => selectedCountry.code);
   row.querySelector('.c-rm-emg')?.addEventListener('click', () => row.remove());
   list.appendChild(row);
 }

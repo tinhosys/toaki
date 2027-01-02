@@ -79,42 +79,150 @@ export function onlyDigits(str) {
 }
 
 /**
- * Formata telefone brasileiro para exibição: (00) 0 0000-0000
+ * Máscaras oficiais de telefone por código ISO de país (0 = dígito).
  */
-export function formatPhoneBR(phone) {
-  let d = onlyDigits(phone);
-  if ((d.length === 13 || d.length === 12) && d.startsWith('55')) {
-    d = d.slice(2);
+export const COUNTRY_PHONE_MASKS = {
+  BR: '(00) 0 0000-0000',
+  PE: '000 000 000',
+  US: '(000) 000-0000',
+  CA: '(000) 000-0000',
+  AR: '0 00 0000-0000',
+  CL: '0 0000 0000',
+  CO: '000 000 0000',
+  MX: '00 0000 0000',
+  UY: '00 000 000',
+  PY: '000 000 000',
+  BO: '0 000 0000',
+  EC: '00 000 0000',
+  VE: '000-0000000',
+  PT: '000 000 000',
+  ES: '000 00 00 00',
+  IT: '000 000 0000',
+  FR: '0 00 00 00 00',
+  DE: '0000 0000000',
+  GB: '0000 000000',
+  JP: '00-0000-0000',
+  AU: '000 000 000',
+  CH: '00 000 00 00',
+  NL: '0 00000000',
+  BE: '000 00 00 00',
+  IE: '00 000 0000',
+  ZA: '00 000 0000',
+  AO: '000 000 000',
+  MZ: '00 000 0000',
+  CV: '000 00 00',
+  CN: '000 0000 0000',
+  IN: '00000 00000',
+  KR: '00-0000-0000',
+  RU: '(000) 000-00-00',
+  IL: '00-000-0000',
+  AE: '00 000 0000',
+  SA: '00 000 0000',
+  TR: '(000) 000 00 00',
+  PL: '000 000 000',
+  SE: '00-000 00 00',
+  NO: '000 00 000',
+  DK: '00 00 00 00',
+  FI: '00 000 0000',
+  AT: '000 0000000',
+  GR: '000 000 0000',
+  NZ: '00 000 0000',
+  SG: '0000 0000',
+  CR: '0000-0000',
+  PA: '0000-0000',
+  DO: '(000) 000-0000',
+  GT: '0000-0000',
+  HN: '0000-0000',
+  SV: '0000-0000',
+  NI: '0000-0000',
+  PR: '(000) 000-0000',
+};
+
+export function getCountryPhoneMask(countryCode = 'BR') {
+  const code = String(countryCode || 'BR').toUpperCase();
+  const mask = COUNTRY_PHONE_MASKS[code] || '000 000 0000';
+  const maxDigits = (mask.match(/0/g) || []).length;
+  return { code, mask, placeholder: mask, maxDigits, maxLength: mask.length + 2 };
+}
+
+function applyMaskPattern(digits, pattern) {
+  if (!digits) return '';
+  let out = '';
+  let di = 0;
+  for (let i = 0; i < pattern.length && di < digits.length; i++) {
+    if (pattern[i] === '0') {
+      out += digits[di++];
+    } else {
+      out += pattern[i];
+    }
   }
-  if (d.length === 11) {
-    return `(${d.slice(0, 2)}) ${d.slice(2, 3)} ${d.slice(3, 7)}-${d.slice(7)}`;
-  }
-  if (d.length === 10) {
-    return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
-  }
-  return phone || '';
+  return out;
 }
 
 /**
- * Máscara em tempo real para inputs de telefone: (00) 0 0000-0000
+ * Formata telefone para exibição conforme o país escolhido.
  */
-export function maskPhoneInputValue(raw) {
-  const d = onlyDigits(raw).slice(0, 11);
+export function formatPhoneByCountry(phone, countryCode = 'BR', ddi = '') {
+  const code = String(countryCode || 'BR').toUpperCase();
+  let d = onlyDigits(phone);
   if (!d) return '';
-  if (d.length <= 2) return `(${d}`;
-  if (d.length <= 3) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
-  if (d.length <= 7) return `(${d.slice(0, 2)}) ${d.slice(2, 3)} ${d.slice(3)}`;
-  return `(${d.slice(0, 2)}) ${d.slice(2, 3)} ${d.slice(3, 7)}-${d.slice(7)}`;
+  const cleanDdi = onlyDigits(ddi);
+  const { mask, maxDigits } = getCountryPhoneMask(code);
+  if (cleanDdi && d.startsWith(cleanDdi) && d.length > maxDigits) {
+    d = d.slice(cleanDdi.length);
+  }
+  if (code === 'BR') {
+    if ((d.length === 13 || d.length === 12) && d.startsWith('55')) d = d.slice(2);
+    if (d.length === 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+  }
+  return applyMaskPattern(d.slice(0, maxDigits), mask) || phone || '';
 }
 
-export function attachPhoneMask(inputEl) {
+/**
+ * Compatibilidade retroativa: formata telefone (padrão BR ou país informado).
+ */
+export function formatPhoneBR(phone, countryCode = 'BR', ddi = '') {
+  return formatPhoneByCountry(phone, countryCode, ddi);
+}
+
+/**
+ * Máscara em tempo real para inputs de telefone conforme o país escolhido.
+ */
+export function maskPhoneInputValue(raw, countryCode = 'BR') {
+  const { mask, maxDigits } = getCountryPhoneMask(countryCode);
+  const d = onlyDigits(raw).slice(0, maxDigits);
+  return applyMaskPattern(d, mask);
+}
+
+export function attachPhoneMask(inputEl, countryCodeOrGetter = 'BR') {
   if (!inputEl) return;
+  const resolveCode = () => {
+    if (typeof countryCodeOrGetter === 'function') return countryCodeOrGetter();
+    return inputEl.dataset.country || countryCodeOrGetter || 'BR';
+  };
   const apply = () => {
-    inputEl.value = maskPhoneInputValue(inputEl.value);
+    const code = resolveCode();
+    const { placeholder, maxLength } = getCountryPhoneMask(code);
+    inputEl.placeholder = placeholder;
+    inputEl.maxLength = maxLength;
+    inputEl.value = maskPhoneInputValue(inputEl.value, code);
   };
   inputEl.addEventListener('input', apply);
   inputEl.addEventListener('blur', apply);
-  if (inputEl.value) apply();
+  apply();
+}
+
+export function syncPhoneInputsCountry(inputs, countryCode = 'BR') {
+  const { code, placeholder, maxLength } = getCountryPhoneMask(countryCode);
+  inputs.forEach((inp) => {
+    if (!inp) return;
+    inp.dataset.country = code;
+    inp.placeholder = placeholder;
+    inp.maxLength = maxLength;
+    if (inp.value) {
+      inp.value = maskPhoneInputValue(inp.value, code);
+    }
+  });
 }
 
 /**
@@ -338,7 +446,7 @@ export const CATEGORIES = {
     label: 'Chaveiro de Chaves',
     badge: '🔑 Chaveiro de Chaves',
     lostTitle: 'CHAVE PERDIDA!',
-    gradient: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #ec4899 100%)',
+    gradient: 'linear-gradient(180deg, #16161D 0%, #0E0E13 100%)',
     extraFields: [
       { key: 'empresa', label: 'Empresa onde trabalha', placeholder: 'Ex: ACME Tecnologia' },
     ],
@@ -347,7 +455,7 @@ export const CATEGORIES = {
     label: 'Cartão Virtual (vCard)',
     badge: '🪪 Cartão Virtual',
     lostTitle: 'CARTÃO VIRTUAL',
-    gradient: 'linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #4f46e5 100%)',
+    gradient: 'linear-gradient(180deg, #16161D 0%, #0E0E13 100%)',
     extraFields: [
       { key: 'empresa', label: 'Empresa', placeholder: 'Nome da empresa' },
       { key: 'cargo', label: 'Cargo', placeholder: 'Ex: Diretor Comercial' },
@@ -360,7 +468,7 @@ export const CATEGORIES = {
     label: 'Pessoa PCD',
     badge: '♿ Pessoa PCD',
     lostTitle: 'PESSOA PCD — PRECISA DE AJUDA!',
-    gradient: 'linear-gradient(135deg, #2563eb 0%, #0ea5e9 50%, #06b6d4 100%)',
+    gradient: 'linear-gradient(180deg, #16161D 0%, #0E0E13 100%)',
     extraFields: [
       { key: 'tutor_nome', label: 'Nome do Tutor / Responsável', placeholder: 'Ex: Maria Silva (Mãe)' },
       { key: 'tutor_contato', label: 'Contato do Tutor', placeholder: '(00) 0 0000-0000', type: 'tel' },
@@ -371,7 +479,7 @@ export const CATEGORIES = {
     label: 'Idoso Frágil',
     badge: '👴 Idoso Frágil',
     lostTitle: 'IDOSO PERDIDO — AJUDE A LOCALIZAR!',
-    gradient: 'linear-gradient(135deg, #0d9488 0%, #14b8a6 50%, #0ea5e9 100%)',
+    gradient: 'linear-gradient(180deg, #16161D 0%, #0E0E13 100%)',
     extraFields: [
       { key: 'tutor_nome', label: 'Nome do Responsável / Cuidador', placeholder: 'Ex: João (Filho)' },
       { key: 'tutor_contato', label: 'Contato do Responsável', placeholder: '(00) 0 0000-0000', type: 'tel' },
@@ -382,7 +490,7 @@ export const CATEGORIES = {
     label: 'Pet / Coleira',
     badge: '🐾 Tag Pet',
     lostTitle: 'PET PERDIDO — AJUDE A VOLTAR PRA CASA!',
-    gradient: 'linear-gradient(135deg, #f59e0b 0%, #f97316 50%, #ef4444 100%)',
+    gradient: 'linear-gradient(180deg, #16161D 0%, #0E0E13 100%)',
     extraFields: [
       { key: 'tutor_nome', label: 'Nome do Tutor', placeholder: 'Ex: Ana Paula' },
       { key: 'tutor_contato', label: 'Contato do Tutor', placeholder: '(00) 0 0000-0000', type: 'tel' },
@@ -395,7 +503,7 @@ export const CATEGORIES = {
     label: 'Malas / Bagagem',
     badge: '🧳 Mala Identificada',
     lostTitle: 'MALA / BAGAGEM PERDIDA!',
-    gradient: 'linear-gradient(135deg, #7c3aed 0%, #6366f1 50%, #0ea5e9 100%)',
+    gradient: 'linear-gradient(180deg, #16161D 0%, #0E0E13 100%)',
     extraFields: [
       { key: 'destino', label: 'Destino / Observação de Viagem', placeholder: 'Ex: Voo / Hotel / Contato alternativo' },
     ],
@@ -404,7 +512,7 @@ export const CATEGORIES = {
     label: 'Criança',
     badge: '🧒 Criança Segura',
     lostTitle: 'CRIANÇA PERDIDA — ENTRE EM CONTATO AGORA!',
-    gradient: 'linear-gradient(135deg, #06b6d4 0%, #3b82f6 50%, #6366f1 100%)',
+    gradient: 'linear-gradient(180deg, #16161D 0%, #0E0E13 100%)',
     extraFields: [
       { key: 'pais_nome', label: 'Nome dos Pais / Responsáveis', placeholder: 'Ex: Carlos e Carla' },
       { key: 'pais_telefone', label: 'Telefone dos Pais', placeholder: '(00) 0 0000-0000', type: 'tel' },
@@ -414,7 +522,7 @@ export const CATEGORIES = {
     label: 'Mochila e Objetos',
     badge: '🎒 Mochila / Objeto',
     lostTitle: 'MOCHILA / OBJETO PERDIDO!',
-    gradient: 'linear-gradient(135deg, #ec4899 0%, #8b5cf6 50%, #6366f1 100%)',
+    gradient: 'linear-gradient(180deg, #16161D 0%, #0E0E13 100%)',
     extraFields: [
       { key: 'pais_nome', label: 'Nome dos Pais / Responsáveis', placeholder: 'Ex: Maria e José' },
       { key: 'escola', label: 'Escola / Turma', placeholder: 'Ex: Colégio Objetivo - 3º Ano B' },
@@ -425,14 +533,14 @@ export const CATEGORIES = {
     label: 'Cartão Pessoal',
     badge: '🪪 Perfil NFC',
     lostTitle: 'ITEM PERDIDO!',
-    gradient: 'linear-gradient(135deg, #10b981 0%, #14b8a6 50%, #0ea5e9 100%)',
+    gradient: 'linear-gradient(180deg, #16161D 0%, #0E0E13 100%)',
     extraFields: [],
   },
   objeto: {
     label: 'Mala / Equipamento',
     badge: '🧳 Item Identificado',
     lostTitle: 'MALA / OBJETO PERDIDO!',
-    gradient: 'linear-gradient(135deg, #8b5cf6 0%, #6366f1 50%, #0ea5e9 100%)',
+    gradient: 'linear-gradient(180deg, #16161D 0%, #0E0E13 100%)',
     extraFields: [],
   },
 };

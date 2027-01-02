@@ -1,5 +1,5 @@
-import { CONFIG } from './config.js?v=3.000';
-import { auth, db } from './db.js?v=3.000';
+import { CONFIG } from './config.js?v=3.001';
+import { auth, db } from './db.js?v=3.001';
 import {
   CATEGORIES,
   EMERGENCY_RELATIONS,
@@ -10,13 +10,15 @@ import {
   compressImageFile,
   escapeHtml,
   fetchCountriesWithDdi,
-  formatPhoneBR,
+  formatPhoneByCountry,
+  getCountryPhoneMask,
   getFlagImageUrl,
   maskCpfCnpj,
   maskPhoneInputValue,
   normalizeSlug,
-} from './security.js?v=3.000';
-import { downloadStaticTagHtml } from './static-export.js?v=3.000';
+  syncPhoneInputsCountry,
+} from './security.js?v=3.001';
+import { downloadStaticTagHtml } from './static-export.js?v=3.001';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -169,6 +171,8 @@ function updateEditDdiBadges() {
   document.querySelectorAll('.e-ddi-code').forEach((span) => {
     span.textContent = `+${selectedCountry.ddi}`;
   });
+  const phoneInputs = document.querySelectorAll('.e-phone-input, .e-emg-tel, #e-dynamic-extra input[type="tel"]');
+  syncPhoneInputsCountry(phoneInputs, selectedCountry.code);
 }
 
 function addEditPhoneRow(value = '') {
@@ -178,6 +182,7 @@ function addEditPhoneRow(value = '') {
     return;
   }
   const idx = list.children.length;
+  const { placeholder, maxLength } = getCountryPhoneMask(selectedCountry.code);
   const row = document.createElement('div');
   row.className = 'phone-row';
   row.innerHTML = `
@@ -185,10 +190,10 @@ function addEditPhoneRow(value = '') {
       <img class="country-flag-img e-ddi-flag" src="${getFlagImageUrl(selectedCountry.code)}" alt="" />
       <span class="e-ddi-code">+${escapeHtml(selectedCountry.ddi)}</span>
     </span>
-    <input type="tel" class="e-phone-input" ${idx === 0 ? 'required' : ''} placeholder="(00) 0 0000-0000" maxlength="16" inputmode="numeric" value="${escapeHtml(maskPhoneInputValue(value))}" style="flex:1;" />
+    <input type="tel" class="e-phone-input" ${idx === 0 ? 'required' : ''} placeholder="${escapeHtml(placeholder)}" maxlength="${maxLength}" inputmode="numeric" value="${escapeHtml(maskPhoneInputValue(value, selectedCountry.code))}" style="flex:1;" />
     ${idx > 0 ? '<button type="button" class="btn btn-danger-soft btn-sm e-rm-phone">✕</button>' : ''}
   `;
-  attachPhoneMask(row.querySelector('.e-phone-input'));
+  attachPhoneMask(row.querySelector('.e-phone-input'), () => selectedCountry.code);
   row.querySelector('.e-rm-phone')?.addEventListener('click', () => { row.remove(); updateLivePreview(); });
   list.appendChild(row);
 }
@@ -218,7 +223,7 @@ function addEditEmgRow(item = { nome: '', relacao: 'Pai', telefone: '' }) {
         <img class="country-flag-img e-ddi-flag" src="${getFlagImageUrl(selectedCountry.code)}" alt="" />
         <span class="e-ddi-code">+${escapeHtml(selectedCountry.ddi)}</span>
       </span>
-      <input type="tel" class="e-emg-tel" placeholder="(00) 0 0000-0000" maxlength="16" inputmode="numeric" value="${escapeHtml(maskPhoneInputValue(item.telefone || ''))}" style="flex:1;" />
+      <input type="tel" class="e-emg-tel" placeholder="${escapeHtml(getCountryPhoneMask(selectedCountry.code).placeholder)}" maxlength="${getCountryPhoneMask(selectedCountry.code).maxLength}" inputmode="numeric" value="${escapeHtml(maskPhoneInputValue(item.telefone || '', selectedCountry.code))}" style="flex:1;" />
     </div>
     ${idx > 0 ? '<button type="button" class="btn btn-danger-soft btn-sm e-rm-emg">✕</button>' : '<span style="width:32px;"></span>'}
   `;
@@ -228,7 +233,7 @@ function addEditEmgRow(item = { nome: '', relacao: 'Pai', telefone: '' }) {
     relCustom.classList.toggle('hidden', relSel.value !== 'Outro');
     updateLivePreview();
   });
-  attachPhoneMask(row.querySelector('.e-emg-tel'));
+  attachPhoneMask(row.querySelector('.e-emg-tel'), () => selectedCountry.code);
   row.querySelector('.e-rm-emg')?.addEventListener('click', () => { row.remove(); updateLivePreview(); });
   list.appendChild(row);
 }
@@ -457,7 +462,7 @@ function updateLivePreview() {
       </div>
     ` : ''}
     <div class="nfc-card">
-      <div class="nfc-hero" style="background:${cat.gradient};padding:18px 16px 52px;"></div>
+      <div class="nfc-hero" style="padding:18px 16px 52px;"></div>
       <div class="nfc-avatar-wrap" style="margin-top:-50px;">
         <div class="nfc-avatar" style="width:92px;height:92px;border-radius:26px;font-size:2rem;">
           ${s.foto_url ? `<img src="${escapeHtml(s.foto_url)}" alt="Avatar" />` : escapeHtml(initials)}
@@ -471,17 +476,17 @@ function updateLivePreview() {
           <h3 class="nfc-popular" style="font-size:1.3rem;">${escapeHtml(s.nome_popular || 'Nome Popular')}</h3>
           <p class="nfc-fullname">${escapeHtml(s.nome || 'Nome Completo')}</p>
           <div class="nfc-meta-chips">
-            ${s.cidade ? `<span class="meta-chip">📍 ${escapeHtml(s.cidade)}${s.uf ? '/' + escapeHtml(s.uf) : ''}</span>` : ''}
-            ${s.tipagem_sanguinea ? `<span class="meta-chip blood">🩸 ${escapeHtml(s.tipagem_sanguinea)}</span>` : ''}
+            ${s.cidade ? `<span class="meta-chip">${escapeHtml(s.cidade)}${s.uf ? ' — ' + escapeHtml(s.uf) : ''}</span>` : ''}
+            ${s.tipagem_sanguinea ? `<span class="meta-chip blood">Tipo ${escapeHtml(s.tipagem_sanguinea)}</span>` : ''}
           </div>
         </div>
         <div style="display:flex;flex-direction:column;gap:8px;">
-          ${s.telefone ? `<div class="btn btn-whatsapp btn-sm">💬 WhatsApp ${escapeHtml(formatPhoneBR(s.telefone))}</div>` : ''}
-          ${s.contato_emergencia_telefone ? `<div class="btn btn-danger btn-sm">🚨 Emergência</div>` : ''}
+          ${s.telefone ? `<div class="btn btn-primary btn-sm">WhatsApp · +${escapeHtml(s.ddi || '55')} ${escapeHtml(formatPhoneByCountry(s.telefone, s.pais || 'BR', s.ddi || '55'))}</div>` : ''}
+          ${s.contato_emergencia_telefone ? `<div class="btn btn-nfc-emg btn-sm">Ligar Emergência</div>` : ''}
         </div>
         ${s.cuidados_especiais ? `
           <div class="nfc-section care" style="margin-top:12px;margin-bottom:0;padding:12px;">
-            <div class="nfc-section-title">⚠️ Cuidados Especiais</div>
+            <div class="nfc-section-title">Cuidados Especiais</div>
             <p class="care-text" style="font-size:0.82rem;">${escapeHtml(s.cuidados_especiais)}</p>
           </div>
         ` : ''}

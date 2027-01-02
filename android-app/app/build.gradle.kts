@@ -11,8 +11,8 @@ android {
         applicationId = "br.net.toaki.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 300
-        versionName = "3.000"
+        versionCode = 301
+        versionName = "3.001"
     }
 
     buildTypes {

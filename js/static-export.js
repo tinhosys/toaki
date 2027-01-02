@@ -1,7 +1,7 @@
 /**
- * Gerador de Página HTML 100% Estática — TôAki (v1.013)
- * Respeita todos os checkboxes de visibilidade, DDI, múltiplos telefones (até 3)
- * e múltiplos contatos de emergência (até 3) com todos os links clicáveis!
+ * Gerador de Página HTML 100% Estática — toaki NFC (v3.001)
+ * Visual minimalista e sofisticado (preto, grafite, branco e verde-limão).
+ * Respeita máscaras por país, visibilidade por campo, DDI, múltiplos telefones e emergência.
  */
 import {
   CATEGORIES,
@@ -10,19 +10,20 @@ import {
   buildTelUrl,
   buildWhatsAppUrl,
   escapeHtml,
-  formatPhoneBR,
+  formatPhoneByCountry,
   sanitizeUrl,
-} from './security.js?v=3.000';
+} from './security.js?v=3.001';
 
 export function generateStaticTagHtml(tag) {
   const vis = tag.mostrar_campos || {};
   const show = (k) => vis[k] !== false;
   const ddi = tag.ddi || '55';
+  const countryCode = tag.pais || 'BR';
 
   const cat = CATEGORIES[tag.categoria] || CATEGORIES.chaveiro;
   const initials = (tag.nome_popular || tag.nome || 'TA').trim().slice(0, 2).toUpperCase();
   const safePhoto = sanitizeUrl(tag.foto_url, { allowDataImage: true });
-  const waMsg = `Olá! Acabei de ler a tag NFC "${tag.nome_popular || tag.nome}" pelo TôAki.`;
+  const waMsg = `Olá! Acabei de ler a tag NFC "${tag.nome_popular || tag.nome}" pelo toaki.`;
 
   const phones = (Array.isArray(tag.telefones) && tag.telefones.length ? tag.telefones : tag.telefone ? [tag.telefone] : []).slice(0, 3);
   const mainPhone = phones[0] || '';
@@ -52,7 +53,7 @@ export function generateStaticTagHtml(tag) {
       const meta = SOCIAL_PLATFORMS.find((p) => p.id === r.plataforma) || SOCIAL_PLATFORMS[6];
       const label = escapeHtml(r.label || meta.label);
       return `<a class="tile" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">
-        <span class="tile-ico" style="background:${meta.color}">${meta.icon}</span>
+        <span class="tile-ico">${meta.icon}</span>
         <span>${label}</span>
       </a>`;
     })
@@ -60,22 +61,29 @@ export function generateStaticTagHtml(tag) {
     .join('\n');
 
   const chips = [
-    locText ? `📍 ${escapeHtml(locText)}` : '',
-    show('profissao') && tag.profissao ? `💼 ${escapeHtml(tag.profissao)}` : '',
+    locText ? `${escapeHtml(locText)}` : '',
+    show('profissao') && tag.profissao ? `${escapeHtml(tag.profissao)}` : '',
   ]
     .filter(Boolean)
     .map((c) => `<span class="chip">${c}</span>`)
     .join('');
 
   const bloodChip = show('tipagem_sanguinea') && tag.tipagem_sanguinea
-    ? `<span class="chip blood">🩸 Tipo ${escapeHtml(tag.tipagem_sanguinea)}</span>`
+    ? `<span class="chip blood">Tipo ${escapeHtml(tag.tipagem_sanguinea)}</span>`
     : '';
 
   const phonesHtml = phones
-    .map((p, i) => {
+    .map((p) => {
       const w = buildWhatsAppUrl(p, waMsg, ddi);
       const t = buildTelUrl(p, ddi);
-      return `<p style="margin:0 0 8px">📱 <strong>+${escapeHtml(ddi)} ${escapeHtml(formatPhoneBR(p))}</strong> — <a href="${escapeHtml(w)}" target="_blank" rel="noopener noreferrer" style="color:#16a34a;font-weight:700">WhatsApp</a> · <a href="${escapeHtml(t)}" style="color:#4f46e5;font-weight:700">Ligar</a></p>`;
+      const fmt = formatPhoneByCountry(p, countryCode, ddi);
+      return `<div class="row">
+        <div><strong style="color:#fff">+${escapeHtml(ddi)} ${escapeHtml(fmt)}</strong></div>
+        <div class="row-actions">
+          <a class="pill-btn accent" href="${escapeHtml(w)}" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+          <a class="pill-btn" href="${escapeHtml(t)}">Ligar</a>
+        </div>
+      </div>`;
     })
     .join('');
 
@@ -83,11 +91,16 @@ export function generateStaticTagHtml(tag) {
     .map((c) => {
       const t = buildTelUrl(c.telefone, ddi);
       const w = buildWhatsAppUrl(c.telefone, `EMERGÊNCIA! Encontrei a tag NFC de ${tag.nome_popular || tag.nome}.`, ddi);
-      return `<div style="padding:8px 0;border-bottom:1px solid #fecaca">
-        <strong>${escapeHtml(c.nome || 'Responsável')}</strong>${c.relacao ? ` <span style="background:#fee2e2;color:#991b1b;padding:2px 7px;border-radius:99px;font-size:.74rem;font-weight:700">${escapeHtml(c.relacao)}</span>` : ''}<br/>
-        ${c.telefone ? `+${escapeHtml(ddi)} ${escapeHtml(formatPhoneBR(c.telefone))} — ` : ''}
-        ${t ? `<a href="${escapeHtml(t)}" style="color:#b91c1c;font-weight:700">Ligar</a>` : ''}
-        ${w ? ` · <a href="${escapeHtml(w)}" target="_blank" rel="noopener noreferrer" style="color:#16a34a;font-weight:700">WhatsApp</a>` : ''}
+      const fmt = formatPhoneByCountry(c.telefone, countryCode, ddi);
+      return `<div class="row">
+        <div>
+          <strong style="color:#fff">${escapeHtml(c.nome || 'Responsável')}</strong>${c.relacao ? ` <span class="rel">${escapeHtml(c.relacao)}</span>` : ''}
+          ${c.telefone ? `<div style="font-size:.83rem;color:#A1A1AA;margin-top:2px">+${escapeHtml(ddi)} ${escapeHtml(fmt)}</div>` : ''}
+        </div>
+        <div class="row-actions">
+          ${t ? `<a class="pill-btn emg" href="${escapeHtml(t)}">Ligar</a>` : ''}
+          ${w ? `<a class="pill-btn accent" href="${escapeHtml(w)}" target="_blank" rel="noopener noreferrer">WhatsApp</a>` : ''}
+        </div>
       </div>`;
     })
     .join('');
@@ -101,67 +114,74 @@ export function generateStaticTagHtml(tag) {
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>${escapeHtml(tag.nome_popular || tag.nome)} • TôAki NFC</title>
+  <title>${escapeHtml(tag.nome_popular || tag.nome)} • toaki NFC</title>
   <style>
     *{box-sizing:border-box}
-    body{margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#f5f7fc;color:#0f172a;padding:18px 14px 44px}
-    .wrap{max-width:460px;margin:0 auto}
-    .lost{background:linear-gradient(135deg,#ef4444,#dc2626);color:#fff;border-radius:18px;padding:14px 16px;margin-bottom:14px;display:flex;gap:12px;font-size:.9rem}
-    .lost p{margin:4px 0 0;opacity:.95}
-    .card{background:#fff;border-radius:28px;overflow:hidden;box-shadow:0 20px 50px rgba(15,23,42,.1)}
-    .hero{padding:26px 20px 68px;text-align:center;color:#fff;background:${cat.gradient};position:relative}
-    .hero::after{content:'';position:absolute;left:0;right:0;bottom:-1px;height:26px;background:#fff;border-radius:26px 26px 0 0}
-    .pill{display:inline-block;padding:6px 14px;border-radius:999px;background:rgba(255,255,255,.22);font-size:.8rem;font-weight:700}
-    .av-wrap{margin-top:-60px;position:relative;z-index:2;display:flex;justify-content:center;align-items:flex-end}
-    .flag-badge{position:absolute;right:22px;bottom:2px;width:48px;height:34px;border-radius:7px;overflow:hidden;border:2px solid #fff;box-shadow:0 6px 14px rgba(15,23,42,.15)}
+    body{margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#09090B;color:#FFFFFF;padding:20px 14px 44px}
+    .wrap{max-width:440px;margin:0 auto}
+    .lost{background:#1B1012;color:#FEE2E2;border:1px solid rgba(239,68,68,.5);border-left:4px solid #EF4444;border-radius:16px;padding:14px 16px;margin-bottom:14px;font-size:.88rem}
+    .lost p{margin:4px 0 0;color:#E4E4E7}
+    .card{background:#111116;border:1px solid #22222A;border-radius:26px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.7)}
+    .hero{padding:20px 20px 60px;background:linear-gradient(180deg,#17171F 0%,#111116 100%);border-bottom:1px solid #1E1E26;position:relative}
+    .hero::after{content:'';position:absolute;left:0;right:0;bottom:-1px;height:24px;background:#111116;border-radius:24px 24px 0 0}
+    .av-wrap{margin-top:-56px;position:relative;z-index:2;display:flex;justify-content:center;align-items:flex-end}
+    .flag-badge{position:absolute;right:22px;bottom:4px;width:44px;height:30px;border-radius:6px;overflow:hidden;border:1px solid #2A2A34;background:#09090B}
     .flag-badge img{width:100%;height:100%;object-fit:cover}
-    .av{width:112px;height:112px;border-radius:32px;border:5px solid #fff;background:#eef2ff;color:#4f46e5;display:grid;place-items:center;font-size:2.4rem;font-weight:800;overflow:hidden;box-shadow:0 10px 25px rgba(15,23,42,.15)}
+    .av{width:108px;height:108px;border-radius:28px;border:2.5px solid #2A2A34;outline:2px solid rgba(142,248,0,.55);outline-offset:2px;background:#09090B;color:#8EF800;display:grid;place-items:center;font-size:2.4rem;font-weight:800;overflow:hidden}
     .av img{width:100%;height:100%;object-fit:cover}
-    .body{padding:14px 20px 26px}
-    h1{margin:0;text-align:center;font-size:1.6rem}
-    .sub{margin:4px 0 0;text-align:center;color:#64748b;font-weight:600;font-size:.92rem}
-    .chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:12px 0 18px}
-    .chip{padding:5px 11px;border-radius:999px;background:#f1f5f9;font-size:.8rem;font-weight:600;color:#334155}
-    .chip.blood{background:#fef2f2;color:#b91c1c;border:1px solid #fecaca}
-    .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:13px 16px;border-radius:15px;font-weight:700;text-decoration:none;border:none;cursor:pointer;font-size:.95rem;margin-bottom:10px}
-    .btn-wa{background:linear-gradient(135deg,#25d366,#16a34a);color:#fff}
-    .btn-gps{background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff}
-    .btn-emg{background:#ef4444;color:#fff}
-    .sec{background:#f8fafc;border:1px solid #e2e8f0;border-radius:18px;padding:15px;margin-top:12px}
-    .sec.care{background:#fffbeb;border-color:#fde68a;color:#78350f}
-    .sec.emg{background:#fef2f2;border-color:#fecaca}
-    .sec h3{margin:0 0 8px;font-size:.78rem;text-transform:uppercase;letter-spacing:.05em;color:#64748b}
+    .body{padding:16px 22px 26px}
+    h1{margin:0;text-align:center;font-size:1.58rem;letter-spacing:-.02em}
+    .sub{margin:4px 0 0;text-align:center;color:#A1A1AA;font-weight:500;font-size:.9rem}
+    .chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:12px 0 20px}
+    .chip{padding:5px 12px;border-radius:999px;background:#18181F;border:1px solid #27272F;font-size:.78rem;font-weight:600;color:#D4D4D8}
+    .chip.blood{color:#FCA5A5;border-color:rgba(239,68,68,.35)}
+    .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:13px 16px;border-radius:14px;font-weight:700;text-decoration:none;border:1px solid transparent;cursor:pointer;font-size:.94rem;margin-bottom:10px}
+    .btn-wa{background:#8EF800;color:#09090B}
+    .btn-soft{background:#18181F;color:#F4F4F5;border-color:#2A2A34}
+    .btn-emg{background:#18181F;color:#FCA5A5;border-color:rgba(239,68,68,.35)}
+    .sec{background:#16161D;border:1px solid #23232C;border-radius:18px;padding:16px;margin-top:12px}
+    .sec.care{border-left:3px solid #8EF800}
+    .sec.emg{border-left:3px solid #EF4444}
+    .sec h3{margin:0 0 12px;font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:#A1A1AA}
+    .sec.emg h3{color:#FCA5A5}
+    .row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:9px 0;border-bottom:1px solid #23232C}
+    .row:last-child{border-bottom:none;padding-bottom:0}
+    .row-actions{display:flex;gap:6px}
+    .pill-btn{padding:6px 11px;border-radius:9px;font-size:.78rem;font-weight:700;text-decoration:none;background:#111116;border:1px solid #2A2A34;color:#F4F4F5}
+    .pill-btn.accent{color:#8EF800;border-color:rgba(142,248,0,.35);background:rgba(142,248,0,.08)}
+    .pill-btn.emg{color:#FCA5A5;border-color:rgba(239,68,68,.35)}
+    .rel{background:rgba(239,68,68,.18);color:#FCA5A5;padding:2px 7px;border-radius:99px;font-size:.72rem;font-weight:700;margin-left:4px}
     .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-    .tile{display:flex;align-items:center;gap:9px;padding:11px;border-radius:14px;background:#fff;border:1px solid #e2e8f0;text-decoration:none;color:#0f172a;font-weight:700;font-size:.85rem}
-    .tile-ico{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;color:#fff;flex-shrink:0}
-    .foot{text-align:center;margin-top:16px;font-size:.76rem;color:#64748b}
+    .tile{display:flex;align-items:center;gap:9px;padding:11px;border-radius:14px;background:#111116;border:1px solid #24242E;text-decoration:none;color:#F4F4F5;font-weight:600;font-size:.85rem}
+    .tile-ico{width:30px;height:30px;border-radius:8px;background:#1A1A22;border:1px solid #272730;display:grid;place-items:center;flex-shrink:0}
+    .foot{text-align:center;margin-top:18px;font-size:.76rem;color:#71717A}
   </style>
 </head>
 <body>
   <div class="wrap">
-    ${tag.modo_perdido ? `<div class="lost"><div>🚨</div><div><strong>ITEM / PET PERDIDO!</strong><p>${escapeHtml(tag.mensagem_perdido || 'Entre em contato imediatamente!')}</p></div></div>` : ''}
+    ${tag.modo_perdido ? `<div class="lost"><strong style="color:#FCA5A5">${escapeHtml(cat.lostTitle || 'MODO PERDIDO ATIVO')}</strong><p>${escapeHtml(tag.mensagem_perdido || 'Entre em contato imediatamente!')}</p></div>` : ''}
     <main class="card">
-      <div class="hero" style="padding:20px 20px 62px;"></div>
+      <div class="hero"></div>
       <div class="av-wrap">
         <div class="av">${safePhoto ? `<img src="${escapeHtml(safePhoto)}" alt="${escapeHtml(tag.nome_popular)}" />` : escapeHtml(initials)}</div>
-        <div class="flag-badge"><img src="https://flagcdn.com/80x60/${escapeHtml((tag.pais || 'BR').toLowerCase())}.png" alt="${escapeHtml(tag.pais || 'BR')}" /></div>
+        <div class="flag-badge"><img src="https://flagcdn.com/80x60/${escapeHtml(countryCode.toLowerCase())}.png" alt="${escapeHtml(countryCode)}" /></div>
       </div>
       <div class="body">
         ${show('nome_popular') ? `<h1>${escapeHtml(tag.nome_popular || tag.nome)}</h1>` : ''}
         ${show('nome') ? `<p class="sub">${escapeHtml(tag.nome)}</p>` : ''}
         <div class="chips">${chips}${bloodChip}</div>
 
-        ${waUrl ? `<a class="btn btn-wa" href="${escapeHtml(waUrl)}" target="_blank" rel="noopener noreferrer">💬 Chamar no WhatsApp (+${escapeHtml(ddi)} ${escapeHtml(formatPhoneBR(mainPhone))})</a>` : ''}
-        ${fullGpsPhone ? `<button class="btn btn-gps" type="button" onclick="sendLocation()">📍 Enviar minha localização</button>` : ''}
-        ${emgTelUrl ? `<a class="btn btn-emg" href="${escapeHtml(emgTelUrl)}">🚨 Ligar para Emergência</a>` : ''}
+        ${waUrl ? `<a class="btn btn-wa" href="${escapeHtml(waUrl)}" target="_blank" rel="noopener noreferrer">Chamar no WhatsApp</a>` : ''}
+        ${fullGpsPhone ? `<button class="btn btn-soft" type="button" onclick="sendLocation()">Enviar minha localização</button>` : ''}
+        ${emgTelUrl ? `<a class="btn btn-emg" href="${escapeHtml(emgTelUrl)}">Ligar Emergência</a>` : ''}
 
-        ${tag.cuidados_especiais ? `<section class="sec care"><h3>⚠️ Cuidados Especiais</h3><div style="white-space:pre-line;font-size:.92rem">${escapeHtml(tag.cuidados_especiais)}</div></section>` : ''}
-        ${emgs.length ? `<section class="sec emg"><h3 style="color:#b91c1c">🆘 Contatos de Emergência</h3>${emgsHtml}</section>` : ''}
-        ${(phones.length || showEmail || showAddr) ? `<section class="sec"><h3>📋 Informações</h3>${phonesHtml}${showEmail ? `<p style="margin:0 0 8px">✉️ <a href="mailto:${escapeHtml(tag.email)}" style="color:#4f46e5;font-weight:600">${escapeHtml(tag.email)}</a></p>` : ''}${showAddr ? `<p style="margin:0">🏠 ${escapeHtml(tag.endereco_completo)}${mapsUrl ? ` <br/><a href="${escapeHtml(mapsUrl)}" target="_blank" rel="noopener noreferrer" style="color:#4f46e5;font-weight:700;font-size:.86rem">Abrir no Google Maps →</a>` : ''}</p>` : ''}</section>` : ''}
-        ${socialHtml ? `<section class="sec"><h3>🌐 Redes Sociais</h3><div class="grid">${socialHtml}</div></section>` : ''}
+        ${tag.cuidados_especiais ? `<section class="sec care"><h3>Cuidados Especiais</h3><div style="white-space:pre-line;font-size:.92rem;color:#E4E4E7">${escapeHtml(tag.cuidados_especiais)}</div></section>` : ''}
+        ${emgs.length ? `<section class="sec emg"><h3>Contatos de Emergência</h3>${emgsHtml}</section>` : ''}
+        ${(phones.length || showEmail || showAddr) ? `<section class="sec"><h3>Informações de Contato</h3>${phonesHtml}${showEmail ? `<div class="row"><div><span style="font-size:.72rem;color:#A1A1AA;display:block">E-mail</span><a href="mailto:${escapeHtml(tag.email)}" style="color:#8EF800;font-weight:600;text-decoration:none">${escapeHtml(tag.email)}</a></div></div>` : ''}${showAddr ? `<div class="row"><div><span style="font-size:.72rem;color:#A1A1AA;display:block">Endereço</span><span style="color:#E4E4E7">${escapeHtml(tag.endereco_completo)}</span>${mapsUrl ? `<br/><a href="${escapeHtml(mapsUrl)}" target="_blank" rel="noopener noreferrer" style="color:#8EF800;font-weight:600;font-size:.84rem;text-decoration:none">Abrir no Google Maps →</a>` : ''}</div></div>` : ''}</section>` : ''}
+        ${socialHtml ? `<section class="sec"><h3>Redes Sociais</h3><div class="grid">${socialHtml}</div></section>` : ''}
       </div>
     </main>
-    <p class="foot">Tag inteligente • TôAki NFC</p>
+    <p class="foot">toaki — aproximou - conectou • NFC</p>
   </div>
   <script>
     function sendLocation(){

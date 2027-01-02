@@ -1088,70 +1088,99 @@ img {
   top: 86px;
 }
 
+/* ---------- Botões Minimalistas da Página Pública NFC ---------- */
+.btn-nfc-soft {
+  background: #18181F;
+  color: #F4F4F5;
+  border: 1px solid #2A2A34;
+}
+.btn-nfc-soft:hover:not(:disabled) {
+  background: #20202A;
+  border-color: #3F3F4C;
+}
+
+.btn-nfc-accent {
+  background: rgba(142, 248, 0, 0.1);
+  color: #8EF800;
+  border: 1px solid rgba(142, 248, 0, 0.32);
+}
+.btn-nfc-accent:hover:not(:disabled) {
+  background: #8EF800;
+  color: #09090B;
+}
+
+.btn-nfc-emg {
+  background: #18181F;
+  color: #FCA5A5;
+  border: 1px solid rgba(239, 68, 68, 0.34);
+}
+.btn-nfc-emg:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.14);
+  border-color: #EF4444;
+  color: #FFFFFF;
+}
+
 /* ============================================================
-   PÁGINA PÚBLICA DA TAG NFC (tag.html) — Identidade toaki Dark
+   PÁGINA PÚBLICA DA TAG NFC (tag.html) — Minimalista & Sofisticada
    ============================================================ */
 .nfc-body {
   min-height: 100vh;
-  background:
-    radial-gradient(circle at 18% 12%, rgba(142, 248, 0, 0.14), transparent 42%),
-    radial-gradient(circle at 85% 82%, rgba(142, 248, 0, 0.08), transparent 45%),
-    var(--bg);
-  padding: 18px 14px 48px;
+  background: #09090B;
+  padding: 20px 14px 48px;
 }
 
 .nfc-shell {
   width: 100%;
-  max-width: 470px;
+  max-width: 440px;
   margin: 0 auto;
 }
 
 .lost-banner {
-  background: linear-gradient(135deg, #ef4444, #b91c1c);
-  color: #fff;
-  border-radius: 18px;
+  background: #1B1012;
+  color: #FEE2E2;
+  border: 1px solid rgba(239, 68, 68, 0.55);
+  border-left: 4px solid #EF4444;
+  border-radius: 16px;
   padding: 14px 16px;
   margin-bottom: 14px;
-  box-shadow: 0 10px 26px rgba(239, 68, 68, 0.4);
   display: flex;
   align-items: flex-start;
   gap: 12px;
-  animation: pulseSoft 2s infinite;
 }
 
 .lost-banner-icon {
-  font-size: 1.5rem;
+  font-size: 1.35rem;
   line-height: 1;
 }
 
 .lost-banner h2 {
   margin: 0 0 3px;
-  font-size: 0.96rem;
+  font-size: 0.92rem;
   font-weight: 800;
-  letter-spacing: 0.01em;
+  letter-spacing: 0.02em;
+  color: #FCA5A5;
 }
 
 .lost-banner p {
   margin: 0;
-  font-size: 0.86rem;
-  opacity: 0.95;
+  font-size: 0.85rem;
+  color: #E4E4E7;
 }
 
 .nfc-card {
-  background: var(--surface);
-  border-radius: 30px;
+  background: #111116;
+  border-radius: 26px;
   overflow: hidden;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72);
-  border: 1px solid var(--border);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+  border: 1px solid #22222A;
 }
 
 .nfc-hero {
   position: relative;
-  padding: 26px 22px 72px;
-  color: #09090B;
+  padding: 20px 22px 62px;
   text-align: center;
-  background: linear-gradient(135deg, #09090B 0%, #182606 55%, #8EF800 135%);
-  border-bottom: 1px solid rgba(142, 248, 0, 0.25);
+  background: linear-gradient(180deg, #17171F 0%, #111116 100%);
+  border-bottom: 1px solid #1E1E26;
 }
 
 .nfc-hero::after {
@@ -1160,30 +1189,28 @@ img {
   left: 0;
   right: 0;
   bottom: -1px;
-  height: 28px;
-  background: var(--surface);
-  border-radius: 28px 28px 0 0;
+  height: 24px;
+  background: #111116;
+  border-radius: 24px 24px 0 0;
 }
 
 .nfc-cat-pill {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 14px;
+  padding: 5px 12px;
   border-radius: 999px;
-  background: rgba(9, 9, 11, 0.72);
-  border: 1px solid rgba(142, 248, 0, 0.45);
-  color: #8EF800;
-  backdrop-filter: blur(8px);
-  font-size: 0.8rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
+  background: #09090B;
+  border: 1px solid #27272A;
+  color: #D4D4D8;
+  font-size: 0.75rem;
+  font-weight: 600;
 }
 
 .nfc-avatar-wrap {
   position: relative;
   z-index: 2;
-  margin-top: -64px;
+  margin-top: -58px;
   display: flex;
   justify-content: center;
   align-items: flex-end;
@@ -1191,15 +1218,15 @@ img {
 
 .nfc-country-flag-badge {
   position: absolute;
-  right: 24px;
-  bottom: 2px;
-  width: 52px;
-  height: 36px;
-  border-radius: 8px;
+  right: 22px;
+  bottom: 4px;
+  width: 44px;
+  height: 30px;
+  border-radius: 6px;
   overflow: hidden;
-  border: 2px solid var(--border);
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
-  background: var(--bg);
+  border: 1px solid #2A2A34;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  background: #09090B;
 }
 
 .nfc-country-flag-badge img {
@@ -1209,15 +1236,17 @@ img {
 }
 
 .nfc-avatar {
-  width: 118px;
-  height: 118px;
-  border-radius: 34px;
-  border: 4px solid var(--primary);
-  background: var(--bg);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.65), 0 0 24px rgba(142, 248, 0, 0.25);
+  width: 108px;
+  height: 108px;
+  border-radius: 28px;
+  border: 2.5px solid #2A2A34;
+  outline: 2px solid rgba(142, 248, 0, 0.55);
+  outline-offset: 2px;
+  background: #09090B;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.6);
   display: grid;
   place-items: center;
-  font-size: 2.7rem;
+  font-size: 2.5rem;
   font-weight: 800;
   color: var(--primary);
   overflow: hidden;
@@ -1230,7 +1259,7 @@ img {
 }
 
 .nfc-content {
-  padding: 14px 22px 26px;
+  padding: 16px 22px 26px;
 }
 
 .nfc-identity {
@@ -1240,17 +1269,17 @@ img {
 
 .nfc-popular {
   margin: 0;
-  font-size: 1.7rem;
+  font-size: 1.6rem;
   font-weight: 800;
   letter-spacing: -0.025em;
-  color: var(--text);
+  color: #FFFFFF;
 }
 
 .nfc-fullname {
-  margin: 3px 0 0;
-  font-size: 0.94rem;
-  font-weight: 600;
-  color: var(--text-muted);
+  margin: 4px 0 0;
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: #A1A1AA;
 }
 
 .nfc-meta-chips {
@@ -1265,20 +1294,20 @@ img {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 5px 11px;
+  padding: 5px 12px;
   border-radius: 999px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  color: #e4e4e7;
-  font-size: 0.8rem;
+  background: #18181F;
+  border: 1px solid #27272F;
+  color: #D4D4D8;
+  font-size: 0.78rem;
   font-weight: 600;
 }
 
 .meta-chip.blood {
-  background: var(--danger-soft);
-  color: #fca5a5;
-  border: 1px solid rgba(239, 68, 68, 0.4);
-  font-weight: 800;
+  background: #18181F;
+  color: #FCA5A5;
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  font-weight: 700;
 }
 
 /* Botões principais NFC */
@@ -1296,57 +1325,60 @@ img {
 }
 
 .btn-gps {
-  background: var(--primary);
-  color: #09090B;
-  box-shadow: 0 8px 22px rgba(142, 248, 0, 0.28);
+  background: #18181F;
+  color: #FFFFFF;
+  border: 1px solid #2A2A34;
 }
 .btn-gps:hover:not(:disabled) {
-  background: var(--primary-dark);
-  transform: translateY(-1px);
+  background: #20202A;
+  border-color: var(--primary);
 }
 
-/* Cartões de informação na página pública */
+/* Cartões de informação na página pública — sóbrios e unificados */
 .nfc-section {
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 20px;
+  background: #16161D;
+  border: 1px solid #23232C;
+  border-radius: 18px;
   padding: 16px;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
 }
 
 .nfc-section-title {
-  margin: 0 0 10px;
-  font-size: 0.8rem;
-  font-weight: 800;
+  margin: 0 0 12px;
+  font-size: 0.72rem;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--primary);
+  letter-spacing: 0.08em;
+  color: #A1A1AA;
   display: flex;
   align-items: center;
   gap: 6px;
 }
 
 .nfc-section.care {
-  background: rgba(245, 158, 11, 0.1);
-  border-color: rgba(245, 158, 11, 0.35);
+  background: #16161D;
+  border-color: #23232C;
+  border-left: 3px solid #8EF800;
 }
 .nfc-section.care .nfc-section-title {
-  color: #fbbf24;
+  color: #D4D4D8;
 }
 
 .nfc-section.emergency {
-  background: rgba(239, 68, 68, 0.1);
-  border-color: rgba(239, 68, 68, 0.35);
+  background: #16161D;
+  border-color: #23232C;
+  border-left: 3px solid #EF4444;
 }
 .nfc-section.emergency .nfc-section-title {
-  color: #f87171;
+  color: #FCA5A5;
 }
 
 .care-text {
   margin: 0;
-  font-size: 0.93rem;
-  color: #fef3c7;
+  font-size: 0.92rem;
+  color: #E4E4E7;
   white-space: pre-line;
+  line-height: 1.55;
 }
 
 .emergency-box {
@@ -1355,12 +1387,18 @@ img {
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
+  padding: 10px 0;
+  border-bottom: 1px solid #23232C;
+}
+.emergency-box:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
 }
 
 .info-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
 .info-row {
@@ -1371,26 +1409,27 @@ img {
 }
 
 .info-row-icon {
-  font-size: 1.05rem;
-  width: 24px;
+  font-size: 0.95rem;
+  width: 22px;
   text-align: center;
   flex-shrink: 0;
+  opacity: 0.75;
 }
 
 .info-row-label {
-  font-size: 0.74rem;
-  font-weight: 700;
-  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #A1A1AA;
   display: block;
 }
 
 .info-row-val {
   font-weight: 600;
-  color: var(--text);
+  color: #FFFFFF;
   word-break: break-word;
 }
 
-/* Grid de Redes Sociais */
+/* Grid de Redes Sociais — discreto e elegante */
 .social-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -1401,31 +1440,32 @@ img {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 12px 13px;
-  border-radius: 15px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  color: var(--text);
-  font-weight: 700;
-  font-size: 0.86rem;
-  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+  padding: 11px 12px;
+  border-radius: 14px;
+  background: #111116;
+  border: 1px solid #24242E;
+  color: #F4F4F5;
+  font-weight: 600;
+  font-size: 0.85rem;
+  transition: transform 0.15s ease, border-color 0.15s ease;
   overflow: hidden;
 }
 
 .social-tile:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-sm);
-  border-color: var(--primary);
+  transform: translateY(-1px);
+  border-color: rgba(142, 248, 0, 0.55);
 }
 
 .social-tile-icon {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
   display: grid;
   place-items: center;
-  color: #fff;
-  font-size: 1rem;
+  background: #1A1A22;
+  border: 1px solid #272730;
+  color: #FFFFFF;
+  font-size: 0.95rem;
   flex-shrink: 0;
 }
 
