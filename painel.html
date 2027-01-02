@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>toaki NFC — Painel de Gerenciamento</title>
+  <link rel="icon" type="image/png" href="assets/logo-toaki.png?v=3.000" />
+  <link rel="apple-touch-icon" href="assets/logo-toaki.png?v=3.000" />
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#09090B" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css?v=3.000" />
+  <!-- Supabase JS v2 (carregado para modo produção) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <!-- ========================================================
+       TELA DE ACESSO (Somente Senha + Biometria Mobile)
+       ======================================================== -->
+  <section id="auth-screen" class="auth-screen">
+    <div class="auth-card">
+      <div style="display:flex;flex-direction:column;align-items:center;text-align:center;">
+        <img src="assets/logo-toaki.png" alt="Logo TôAki NFC" class="auth-logo-img" style="width:92px;height:92px;margin-bottom:14px;" />
+        <h1 style="margin:0 0 4px;font-size:1.3rem;font-weight:800;color:var(--text);">Acesso restrito</h1>
+        <p class="auth-subtitle" style="margin:0 0 22px;">
+          Gerenciamento de suas TAG NFC
+        </p>
+      </div>
+
+      <div class="auth-tabs" role="tablist">
+        <button type="button" class="auth-tab active" id="tab-auth-admin">🔑 Admin TôAki</button>
+        <button type="button" class="auth-tab" id="tab-auth-cpf">👤 Cliente / CPF</button>
+      </div>
+
+      <!-- Login Admin (6 dígitos + Biometria) -->
+      <form id="login-form" class="form-grid" autocomplete="off">
+        <div class="field col-12">
+          <label for="login-password">Senha de Acesso (6 dígitos)</label>
+          <div class="password-wrap">
+            <input type="password" id="login-password" required maxlength="6" pattern="[0-9]{6}" placeholder="Digite os 6 dígitos" autocomplete="current-password" inputmode="numeric" />
+            <button type="button" class="btn-eye" data-toggle-pass="login-password" aria-label="Mostrar ou ocultar senha" title="Mostrar/ocultar senha">👁️</button>
+          </div>
+        </div>
+        <div class="col-12">
+          <button type="submit" class="btn btn-primary btn-lg btn-block" id="btn-login">
+            🔐 Entrar no Painel
+          </button>
+        </div>
+        <div class="col-12 hidden" id="bio-login-wrap">
+          <button type="button" class="btn btn-secondary btn-lg btn-block" id="btn-bio-login">
+            👆 Entrar com Biometria
+          </button>
+        </div>
+        <div id="login-error" class="col-12 hidden" style="color:#b91c1c;font-size:0.85rem;font-weight:600;text-align:center;"></div>
+      </form>
+
+      <!-- Login Cliente / Revendedor / Consumidor Final (CPF ou CNPJ) -->
+      <form id="login-cpf-form" class="form-grid hidden" autocomplete="off">
+        <div class="field col-12">
+          <label for="login-cpf">CPF ou CNPJ</label>
+          <input type="text" id="login-cpf" required maxlength="18" inputmode="numeric" placeholder="000.000.000-00 ou CNPJ" />
+        </div>
+        <div class="field col-12">
+          <label for="login-cpf-pass">Senha de Acesso</label>
+          <div class="password-wrap">
+            <input type="password" id="login-cpf-pass" required placeholder="Digite sua senha (4+ dígitos)" />
+            <button type="button" class="btn-eye" data-toggle-pass="login-cpf-pass" aria-label="Mostrar senha">👁️</button>
+          </div>
+        </div>
+        <div class="col-12">
+          <button type="submit" class="btn btn-primary btn-lg btn-block" id="btn-login-cpf">
+            🔓 Acessar Minhas Tags
+          </button>
+        </div>
+        <div id="login-cpf-error" class="col-12 hidden" style="color:#b91c1c;font-size:0.85rem;font-weight:600;text-align:center;"></div>
+      </form>
+
+      <div style="margin-top:16px;text-align:center;">
+        <a href="index.html" style="font-size:0.8rem;color:var(--text-muted);text-decoration:underline;">← Voltar para toaki.net.br</a>
+      </div>
+
+      <div class="footer-version" data-app-version>Versão 3.000</div>
+    </div>
+  </section>
+
+  <!-- ========================================================
+       PAINEL ADMINISTRATIVO (FORM 1: CADASTRO E GESTÃO DE TAGS)
+       ======================================================== -->
+  <div id="admin-app" class="hidden">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <a href="index.html" class="brand-logo" title="Ir para o site toaki.net.br">
+            <img src="assets/logo-toaki.png?v=3.000" alt="Logo toaki NFC" class="brand-logo-img" />
+          </a>
+          <span id="header-mode-pill" class="mode-pill demo">Modo Demo</span>
+        </div>
+        <div class="topbar-actions">
+          <span id="header-role-pill" class="badge badge-active"></span>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-toggle-new">
+            ➕ Nova Tag NFC
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-toggle-clients">
+            🏢 Clientes & Lotes
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-open-security">
+            🔐 Senha & Biometria
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-logout">
+            Sair
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- Resumo rápido -->
+      <section class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">Total de Tags Cadastradas</div>
+          <div class="stat-value" id="stat-total">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Tags Ativas</div>
+          <div class="stat-value" id="stat-active" style="color:var(--success);">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Em Modo Perdido 🚨</div>
+          <div class="stat-value" id="stat-lost" style="color:var(--danger);">0</div>
+        </div>
+      </section>
+
+      <!-- PAINEL DE CLIENTES / REVENDEDORES & GERAÇÃO DE LOTES (Somente Admin TôAki) -->
+      <section id="clients-panel" class="panel hidden">
+        <div class="panel-header">
+          <div>
+            <h2 class="panel-title">🏢 Clientes / Revendedores & Lotes de Tags</h2>
+            <p class="panel-desc">Cadastre revendedores (por CPF/CNPJ) e gere lotes pré-cadastrados (ex: x-001 até x-020) em 1 clique.</p>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-close-clients">Fechar</button>
+        </div>
+
+        <form id="create-client-form" class="form-grid" style="margin-bottom:22px;">
+          <div class="section-divider" style="margin-top:0;padding-top:0;border-top:none;">1. Cadastrar Novo Cliente / Revendedor</div>
+          <div class="field col-4">
+            <label for="cl-nome">Nome / Razão Social *</label>
+            <input type="text" id="cl-nome" required placeholder="Ex: Pet Shop Central" />
+          </div>
+          <div class="field col-4">
+            <label for="cl-cpf">CPF ou CNPJ *</label>
+            <input type="text" id="cl-cpf" required maxlength="18" inputmode="numeric" placeholder="000.000.000-00 ou CNPJ" />
+          </div>
+          <div class="field col-4">
+            <label for="cl-senha">Senha de Acesso do Cliente *</label>
+            <div class="password-wrap">
+              <input type="password" id="cl-senha" required minlength="4" placeholder="Mínimo 4 dígitos" />
+              <button type="button" class="btn-eye" data-toggle-pass="cl-senha" aria-label="Mostrar senha">👁️</button>
+            </div>
+          </div>
+          <div class="field col-3">
+            <label for="cl-pais">País</label>
+            <input type="text" id="cl-pais" value="BR" maxlength="3" style="text-transform:uppercase;" />
+          </div>
+          <div class="field col-3">
+            <label for="cl-cidade">Cidade</label>
+            <input type="text" id="cl-cidade" placeholder="Ex: Porto Velho" />
+          </div>
+          <div class="field col-2 col-3">
+            <label for="cl-uf">UF</label>
+            <input type="text" id="cl-uf" maxlength="2" placeholder="RO" style="text-transform:uppercase;" />
+          </div>
+          <div class="field col-3">
+            <label for="cl-tel">Telefone</label>
+            <input type="tel" id="cl-tel" placeholder="(00) 0 0000-0000" maxlength="16" inputmode="numeric" />
+          </div>
+          <div class="field col-8">
+            <label for="cl-email">E-mail</label>
+            <input type="email" id="cl-email" placeholder="contato@cliente.com" />
+          </div>
+          <div class="col-4" style="display:flex;align-items:flex-end;">
+            <button type="submit" class="btn btn-primary btn-block" id="btn-save-client">💾 Cadastrar Cliente</button>
+          </div>
+        </form>
+
+        <form id="batch-tags-form" class="form-grid" style="padding-top:16px;border-top:1px dashed var(--border);">
+          <div class="section-divider" style="margin-top:0;padding-top:0;border-top:none;">2. Gerar Lote de Tags Pré-Cadastradas (Venda em Atacado)</div>
+          <div class="field col-4">
+            <label for="bt-cliente">Cliente que comprou o lote *</label>
+            <select id="bt-cliente"></select>
+          </div>
+          <div class="field col-3">
+            <label for="bt-prefixo">Prefixo das Tags *</label>
+            <input type="text" id="bt-prefixo" required placeholder="Ex: petcentral (gera -001, -002...)" />
+          </div>
+          <div class="field col-2 col-3">
+            <label for="bt-qtd">Quantidade (1-100)</label>
+            <input type="text" id="bt-qtd" required inputmode="numeric" value="10" />
+          </div>
+          <div class="field col-3">
+            <label for="bt-cat">Aplicação Padrão</label>
+            <select id="bt-cat">
+              <option value="chaveiro">🔑 Chaveiro de Chaves</option>
+              <option value="cartao_virtual">🪪 Cartão Virtual</option>
+              <option value="pcd">♿ Pessoa PCD</option>
+              <option value="idoso">👴 Idoso Frágil</option>
+              <option value="pet">🐾 Pet / Coleira</option>
+              <option value="mala">🧳 Malas / Bagagem</option>
+              <option value="crianca">🧒 Criança</option>
+              <option value="mochila">🎒 Mochila e Objetos</option>
+            </select>
+          </div>
+          <div class="col-12" style="display:flex;justify-content:flex-end;">
+            <button type="submit" class="btn btn-primary" id="btn-gen-batch">⚡ Gerar Lote de Tags Agora</button>
+          </div>
+          <div id="batch-result" class="col-12 hidden" style="background:#ecfdf5;border:1px solid #6ee7b7;border-radius:12px;padding:12px;font-size:0.82rem;color:#065f46;"></div>
+        </form>
+
+        <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--border);">
+          <strong style="font-size:0.88rem;display:block;margin-bottom:8px;">Clientes Cadastrados:</strong>
+          <div id="clients-list" style="display:flex;flex-wrap:wrap;gap:8px;"></div>
+        </div>
+      </section>
+
+      <!-- FORMULÁRIO 1: Cadastro de Nova Tag -->
+      <section id="create-panel" class="panel">
+        <div class="panel-header">
+          <div>
+            <h2 class="panel-title">✨ Cadastrar Nova Tag NFC</h2>
+            <p class="panel-desc">Preencha os dados para gerar a extensão única (chave primária) e o link pronto para gravar no chaveiro 3D.</p>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-collapse-form">Ocultar formulário</button>
+        </div>
+
+        <form id="create-tag-form" class="form-grid" novalidate>
+          <!-- Barra de Leitura NFC + LED Verde/Vermelho + Reset -->
+          <div class="nfc-scanner-bar" id="c-nfc-bar">
+            <div class="nfc-led-group">
+              <span class="nfc-led" id="c-nfc-led" title="Status da Tag NFC"></span>
+              <div>
+                <strong id="c-nfc-status-title" style="display:block;font-size:0.92rem;">Aguardando leitura da tag NFC</strong>
+                <span id="c-nfc-status-desc" class="field-hint hidden"></span>
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <input type="text" id="c-nfc-id" class="nfc-id-readonly" readonly placeholder="ID do Chip NFC (automático)" style="width:210px;padding:9px 12px;border-radius:10px;border:1.5px solid var(--border);font-size:0.82rem;" />
+              <button type="button" class="btn btn-primary btn-sm" id="btn-scan-nfc">📡 Ler Tag NFC</button>
+              <button type="button" class="btn btn-danger btn-sm hidden" id="btn-reset-nfc">🗑️ Resetar Tag</button>
+            </div>
+            <div id="c-nfc-details" class="hidden" style="width:100%;margin-top:8px;padding-top:10px;border-top:1px dashed var(--border);display:flex;flex-wrap:wrap;gap:8px;font-size:0.78rem;color:var(--text-muted);"></div>
+          </div>
+
+          <!-- Linha Cliente Adquirente (vermelho) + Senha de Acesso 4 dígitos (amarelo) — Imagem 3 -->
+          <div class="field col-6" id="c-cliente-wrap">
+            <label for="c-cliente">🏢 Cliente / Revendedor (quem adquiriu a tag)</label>
+            <select id="c-cliente">
+              <option value="">⚡ Venda Direta TôAki (sem intermediário)</option>
+            </select>
+          </div>
+          <div class="field col-6">
+            <label for="c-tag-pass">🔑 Senha de Acesso da Tag (4 dígitos — para consumidor editar) *</label>
+            <div style="display:flex;gap:8px;">
+              <div class="password-wrap" style="flex:1;">
+                <input type="text" id="c-tag-pass" required minlength="4" maxlength="12" placeholder="4 dígitos (ex: 4821)" autocomplete="off" />
+                <button type="button" class="btn-eye" data-toggle-pass="c-tag-pass" aria-label="Ocultar/Mostrar">👁️</button>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-gen-pin4" title="Gerar nova senha de 4 dígitos">🎲 Gerar</button>
+            </div>
+          </div>
+
+          <!-- Identificação & Chave Primária -->
+          <div class="field col-4">
+            <div class="field-head">
+              <label for="c-nome">Nome Completo *</label>
+              <label class="vis-check" title="Exibir na página da tag"><input type="checkbox" id="c-vis-nome" checked /> Exibir</label>
+            </div>
+            <input type="text" id="c-nome" required placeholder="Ex: João Maria da Silva" />
+          </div>
+          <div class="field col-4">
+            <div class="field-head">
+              <label for="c-nome-popular">Nome Popular / Apelido *</label>
+              <label class="vis-check" title="Exibir na página da tag"><input type="checkbox" id="c-vis-nome-popular" checked /> Exibir</label>
+            </div>
+            <input type="text" id="c-nome-popular" required placeholder="Ex: João Maria, Thor 🐶, Luquinhas" />
+          </div>
+          <div class="field col-4">
+            <div class="field-head">
+              <label for="c-categoria">Aplicação / Tipo de Uso *</label>
+              <label class="vis-check" title="Exibir selo"><input type="checkbox" id="c-vis-categoria" checked /> Exibir</label>
+            </div>
+            <select id="c-categoria">
+              <option value="chaveiro">🔑 Chaveiro de Chaves</option>
+              <option value="cartao_virtual">🪪 Cartão Virtual (vCard .vcf)</option>
+              <option value="pcd">♿ Pessoa PCD</option>
+              <option value="idoso">👴 Idoso Frágil</option>
+              <option value="pet">🐾 Pet / Coleira</option>
+              <option value="mala">🧳 Malas / Bagagem</option>
+              <option value="crianca">🧒 Criança</option>
+              <option value="mochila">🎒 Mochila e Objetos</option>
+            </select>
+          </div>
+
+          <!-- Campos Específicos da Aplicação Escolhida -->
+          <div id="c-dynamic-extra" class="extra-box hidden"></div>
+
+          <div class="field col-8">
+            <label for="c-slug">Extensão Única (Link gravado na Tag NFC) *</label>
+            <div style="display:flex;gap:8px;align-items:stretch;flex-wrap:wrap;">
+              <div class="slug-input-group" style="flex:1;min-width:220px;">
+                <span class="slug-prefix" id="c-base-prefix">toaki.net.br/</span>
+                <input type="text" id="c-slug" required placeholder="nomeabc" pattern="^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$" />
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-c-quick-write-nfc" title="Gravar este link diretamente na tag NFC (padrão NFC Tools)">📡 Gravar na Tag</button>
+            </div>
+            <span class="field-hint">Este link completo (<code>https://toaki.net.br/extensao</code>) é gravado no chip NFC no padrão URI (NFC Tools).</span>
+          </div>
+
+          <div class="field col-4">
+            <label>Foto do Perfil</label>
+            <div class="photo-uploader">
+              <div class="photo-preview" id="c-photo-preview">📷</div>
+              <div style="display:flex;flex-direction:column;gap:6px;">
+                <input type="file" id="c-foto-camera" accept="image/*" capture="environment" class="hidden" />
+                <input type="file" id="c-foto-file" accept="image/*" class="hidden" />
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <button type="button" class="btn btn-primary btn-sm" id="btn-c-camera">📷 Câmera</button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-c-photo">🖼️ Galeria</button>
+                </div>
+                <div class="field-hint">Otimizado automaticamente</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Contato e Dados Pessoais -->
+          <div class="section-divider">📱 País, Telefones (até 3) e Dados Pessoais</div>
+
+          <div class="field col-4">
+            <label for="c-pais">País / DDI *</label>
+            <div class="country-select-wrap">
+              <img id="c-pais-flag" class="country-flag-img" src="https://flagcdn.com/24x18/br.png" alt="Bandeira" />
+              <select id="c-pais"></select>
+            </div>
+          </div>
+
+          <div class="field col-8">
+            <div class="field-head">
+              <label>Telefones / WhatsApp * (máx. 3)</label>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-c-add-phone">➕ Adicionar Telefone</button>
+            </div>
+            <div id="c-phones-list" class="multi-list"></div>
+          </div>
+
+          <div class="field col-6">
+            <div class="field-head">
+              <label for="c-email">E-mail</label>
+              <label class="vis-check" title="Exibir na página da tag"><input type="checkbox" id="c-vis-email" checked /> Exibir</label>
+            </div>
+            <input type="email" id="c-email" placeholder="nome@email.com" />
+          </div>
+          <div class="field col-6">
+            <div class="field-head">
+              <label for="c-profissao">Profissão / Descrição</label>
+              <label class="vis-check" title="Exibir na página da tag"><input type="checkbox" id="c-vis-profissao" checked /> Exibir</label>
+            </div>
+            <input type="text" id="c-profissao" placeholder="Ex: Engenheiro, Estudante, Cão dócil" />
+          </div>
+
+          <div class="field col-4">
+            <div class="field-head">
+              <label for="c-cidade">Cidade</label>
+              <label class="vis-check" title="Exibir na página da tag"><input type="checkbox" id="c-vis-cidade" checked /> Exibir</label>
+            </div>
+            <input type="text" id="c-cidade" placeholder="Ex: São Paulo" />
+          </div>
+          <div class="field col-4">
+            <div class="field-head">
+              <label for="c-uf">UF</label>
+              <label class="vis-check" title="Exibir na página da tag"><input type="checkbox" id="c-vis-uf" checked /> Exibir</label>
+            </div>
+            <input type="text" id="c-uf" maxlength="2" placeholder="SP" style="text-transform:uppercase;" />
+          </div>
+          <div class="field col-4">
+            <div class="field-head">
+              <label for="c-sangue">Tipagem Sanguínea</label>
+              <label class="vis-check" title="Exibir na página da tag"><input type="checkbox" id="c-vis-sangue" checked /> Exibir</label>
+            </div>
+            <select id="c-sangue">
+              <option value="">Não informado</option>
+              <option value="A+">A+</option>
+              <option value="A-">A-</option>
+              <option value="B+">B+</option>
+              <option value="B-">B-</option>
+              <option value="AB+">AB+</option>
+              <option value="AB-">AB-</option>
+              <option value="O+">O+</option>
+              <option value="O-">O-</option>
+            </select>
+          </div>
+
+          <div class="field col-12">
+            <div class="field-head">
+              <label for="c-endereco">Endereço Completo</label>
+              <label class="vis-check" title="Exibir na página da tag"><input type="checkbox" id="c-vis-endereco" checked /> Exibir</label>
+            </div>
+            <input type="text" id="c-endereco" placeholder="Rua, número, complemento, bairro, cidade - UF, CEP" />
+          </div>
+
+          <!-- Emergência e Cuidados Especiais -->
+          <div class="section-divider">🚨 Contatos de Emergência (até 3) e Cuidados Especiais</div>
+
+          <div class="field col-12">
+            <div class="field-head">
+              <label>Contatos de Emergência (Nome, Relação e Telefone — máx. 3)</label>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-c-add-emg">➕ Adicionar Emergência</button>
+            </div>
+            <div id="c-emg-list" class="multi-list"></div>
+          </div>
+
+          <div class="field col-12">
+            <label for="c-cuidados">Cuidados Especiais / Observações</label>
+            <textarea id="c-cuidados" placeholder="Alergias, medicamentos, instruções caso o pet/criança/chave seja encontrado..."></textarea>
+          </div>
+
+          <!-- Redes Sociais (Grid) -->
+          <div class="section-divider">🌐 Redes Sociais (Grid Clicável)</div>
+          <div class="col-12">
+            <div id="c-social-list" class="social-builder-list"></div>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-c-add-social" style="margin-top:10px;">
+              ➕ Adicionar Rede Social
+            </button>
+          </div>
+
+          <!-- Consumidor Final (Opcional — quem pode editar só esta tag, sem resetar) -->
+          <div class="section-divider">👤 Consumidor Final (Opcional — acesso exclusivo a esta tag por CPF + Senha)</div>
+          <div class="field col-3">
+            <label for="c-cons-nome">Nome do Consumidor</label>
+            <input type="text" id="c-cons-nome" placeholder="Nome de quem vai usar" />
+          </div>
+          <div class="field col-3">
+            <label for="c-cons-cpf">CPF do Consumidor</label>
+            <input type="text" id="c-cons-cpf" maxlength="14" inputmode="numeric" placeholder="000.000.000-00" />
+          </div>
+          <div class="field col-3">
+            <label for="c-cons-tel">Telefone do Consumidor</label>
+            <input type="tel" id="c-cons-tel" maxlength="16" inputmode="numeric" placeholder="(00) 0 0000-0000" />
+          </div>
+          <div class="field col-3">
+            <label for="c-cons-email">E-mail do Consumidor</label>
+            <input type="email" id="c-cons-email" placeholder="consumidor@email.com" />
+          </div>
+
+          <div class="col-12" style="display:flex;justify-content:flex-end;gap:10px;margin-top:8px;">
+            <button type="reset" class="btn btn-secondary">Limpar</button>
+            <button type="submit" class="btn btn-primary btn-lg" id="btn-c-submit">
+              💾 Salvar Tag e Gerar Link NFC
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- LISTAGEM DE TODAS AS TAGS -->
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <h2 class="panel-title">🏷️ Todas as Tags Cadastradas</h2>
+            <p class="panel-desc">Gerencie, edite, grave na tag NFC ou baixe a página HTML estática de cada chaveiro.</p>
+          </div>
+        </div>
+
+        <div class="search-bar">
+          <input type="search" id="search-tags" placeholder="Buscar por nome, apelido, extensão (slug) ou cidade..." />
+          <select id="filter-client" class="hidden" style="padding:11px 14px;border-radius:12px;border:1.5px solid var(--border);font-family:inherit;">
+            <option value="">Todos os clientes</option>
+            <option value="__direct__">⚡ Venda Direta TôAki</option>
+          </select>
+          <select id="filter-category" style="padding:11px 14px;border-radius:12px;border:1.5px solid var(--border);font-family:inherit;">
+            <option value="">Todas as aplicações</option>
+            <option value="chaveiro">🔑 Chaveiro de Chaves</option>
+            <option value="cartao_virtual">🪪 Cartão Virtual</option>
+            <option value="pcd">♿ Pessoa PCD</option>
+            <option value="idoso">👴 Idoso Frágil</option>
+            <option value="pet">🐾 Pet / Coleira</option>
+            <option value="mala">🧳 Malas / Bagagem</option>
+            <option value="crianca">🧒 Criança</option>
+            <option value="mochila">🎒 Mochila e Objetos</option>
+          </select>
+        </div>
+
+        <div id="tags-list" class="tags-grid"></div>
+        <div id="tags-empty" class="hidden" style="text-align:center;padding:36px 16px;color:var(--text-muted);">
+          Nenhuma tag encontrada com esse filtro.
+        </div>
+      </section>
+      <footer class="app-footer">
+        <span data-app-version></span>
+      </footer>
+    </main>
+  </div>
+
+  <!-- Modal NFC / QR Code -->
+  <div id="nfc-modal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <h3 style="margin:0;font-size:1.1rem;">📡 Gravar Tag NFC / QR Code</h3>
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-close-modal">✕</button>
+      </div>
+      <p style="font-size:0.86rem;color:var(--text-muted);margin-top:0;">
+        Link público pronto para gravar na sua tag NFC (NTAG213 / NTAG215) do chaveiro 3D:
+      </p>
+      <div style="display:flex;gap:8px;margin-bottom:14px;">
+        <input type="text" id="modal-nfc-url" readonly style="flex:1;padding:10px 12px;border-radius:10px;border:1.5px solid var(--border);font-family:monospace;font-size:0.85rem;" />
+        <button type="button" class="btn btn-primary btn-sm" id="btn-copy-nfc">Copiar</button>
+      </div>
+      <div style="text-align:center;background:var(--bg);border:1px solid var(--border);border-radius:16px;padding:16px;margin-bottom:14px;">
+        <img id="modal-qr-img" alt="QR Code da tag" style="width:180px;height:180px;margin:0 auto;border-radius:10px;" />
+        <div class="field-hint" style="margin-top:8px;">Escaneie com a câmera ou grave o link acima na tag NFC.</div>
+      </div>
+      <div style="background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:12px;">
+        <label style="display:flex;align-items:center;gap:8px;font-size:0.84rem;font-weight:700;cursor:pointer;">
+          <input type="checkbox" id="modal-nfc-protect" style="width:16px;height:16px;accent-color:var(--primary);" />
+          <span>🔒 Travar gravação no chip NFC com senha (opcional — NTAG213/215/216)</span>
+        </label>
+        <div class="field" style="margin-top:8px;">
+          <div class="password-wrap">
+            <input type="password" id="modal-nfc-pass" placeholder="Senha da tag (se marcar a trava acima)" style="padding:9px 12px;font-size:0.85rem;" />
+            <button type="button" class="btn-eye" data-toggle-pass="modal-nfc-pass" aria-label="Mostrar senha">👁️</button>
+          </div>
+          <span class="field-hint">A leitura continua livre para qualquer celular abrir o link; a trava impede apagar o chip.</span>
+        </div>
+      </div>
+      <button type="button" class="btn btn-primary btn-block" id="btn-write-nfc">
+        📲 Gravar Link na Tag NFC Agora
+      </button>
+      <div id="nfc-write-status" class="field-hint" style="text-align:center;margin-top:8px;"></div>
+    </div>
+  </div>
+
+  <!-- Modal Senha & Biometria -->
+  <div id="security-modal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <h3 style="margin:0;font-size:1.1rem;">🔐 Senha & Biometria</h3>
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-close-security">✕</button>
+      </div>
+
+      <div id="pin-status-banner" style="padding:10px 12px;border-radius:12px;font-size:0.82rem;font-weight:600;margin-bottom:14px;background:var(--bg);border:1px solid var(--border);color:var(--text);"></div>
+
+      <form id="change-password-form" class="form-grid" style="margin-bottom:18px;">
+        <div class="field col-12">
+          <label for="sec-cur-pass">Senha Atual (ou Senha do Administrador)</label>
+          <div class="password-wrap">
+            <input type="password" id="sec-cur-pass" required maxlength="6" inputmode="numeric" placeholder="6 dígitos (padrão: 000000)" />
+            <button type="button" class="btn-eye" data-toggle-pass="sec-cur-pass" aria-label="Mostrar senha">👁️</button>
+          </div>
+        </div>
+        <div class="field col-6">
+          <label for="sec-new-pass">Nova Senha (6 dígitos)</label>
+          <div class="password-wrap">
+            <input type="password" id="sec-new-pass" required maxlength="6" pattern="[0-9]{6}" inputmode="numeric" placeholder="6 dígitos" />
+            <button type="button" class="btn-eye" data-toggle-pass="sec-new-pass" aria-label="Mostrar senha">👁️</button>
+          </div>
+        </div>
+        <div class="field col-6">
+          <label for="sec-confirm-pass">Confirmar Nova Senha</label>
+          <div class="password-wrap">
+            <input type="password" id="sec-confirm-pass" required maxlength="6" pattern="[0-9]{6}" inputmode="numeric" placeholder="Repita os 6 dígitos" />
+            <button type="button" class="btn-eye" data-toggle-pass="sec-confirm-pass" aria-label="Mostrar senha">👁️</button>
+          </div>
+        </div>
+        <div class="col-12">
+          <button type="submit" class="btn btn-primary btn-block" id="btn-save-password">
+            💾 Alterar Senha de Acesso
+          </button>
+        </div>
+      </form>
+
+      <div style="padding-top:16px;border-top:1px solid var(--border);">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+          <div>
+            <strong style="display:block;font-size:0.92rem;">👆 Acesso por Biometria</strong>
+            <span id="bio-status-text" class="field-hint">Use sua digital ou reconhecimento facial para entrar no app.</span>
+          </div>
+          <label class="switch-wrap" title="Ativar ou desativar biometria">
+            <span id="bio-switch-state" class="switch-label-state">OFF</span>
+            <span class="switch-control">
+              <input type="checkbox" id="bio-switch-input" />
+              <span class="switch-slider"></span>
+            </span>
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Aviso Duplo de Reset da Tag NFC -->
+  <div id="reset-modal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h3 style="margin:0;font-size:1.1rem;color:#b91c1c;" id="reset-modal-title">⚠️ Aviso 1/2 — Resetar Tag NFC</h3>
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-close-reset">✕</button>
+      </div>
+      <p id="reset-modal-msg" style="font-size:0.9rem;color:var(--text-muted);margin:0 0 14px;"></p>
+      <div id="reset-pass-group" class="field hidden" style="margin-bottom:16px;">
+        <label for="reset-tag-pass">Digite a Senha da Tag para autorizar o Reset *</label>
+        <div class="password-wrap">
+          <input type="password" id="reset-tag-pass" placeholder="Senha cadastrada nesta tag" autocomplete="off" />
+          <button type="button" class="btn-eye" data-toggle-pass="reset-tag-pass" aria-label="Mostrar senha">👁️</button>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:10px;">
+        <button type="button" class="btn btn-secondary" id="btn-cancel-reset">Cancelar</button>
+        <button type="button" class="btn btn-danger" id="btn-confirm-reset">Continuar (1/2)</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script type="module" src="js/admin.js?v=3.000"></script>
+</body>
+</html>

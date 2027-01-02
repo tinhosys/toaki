@@ -156,7 +156,7 @@ class MainActivity : AppCompatActivity(), NfcAdapter.ReaderCallback {
         }
 
         setContentView(webView)
-        webView.loadUrl("https://toaki.net.br")
+        webView.loadUrl("https://toaki.net.br/painel.html")
     }
 
     private fun createCameraIntent(): Intent? {

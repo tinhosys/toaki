@@ -2,6 +2,7 @@
   "cleanUrls": true,
   "rewrites": [
     { "source": "/", "destination": "/index.html" },
+    { "source": "/painel", "destination": "/painel.html" },
     { "source": "/editar", "destination": "/editar.html" },
     { "source": "/:slug([a-zA-Z0-9][a-zA-Z0-9-]{1,48}[a-zA-Z0-9])", "destination": "/tag.html?slug=:slug" }
   ],

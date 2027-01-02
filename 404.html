@@ -21,7 +21,14 @@
       }
 
       if (slug && !slug.endsWith('.html')) {
-        window.location.replace(base + '/tag.html?slug=' + encodeURIComponent(slug));
+        var lower = slug.toLowerCase();
+        if (lower === 'painel') {
+          window.location.replace(base + '/painel.html');
+        } else if (lower === 'editar') {
+          window.location.replace(base + '/editar.html' + window.location.search);
+        } else {
+          window.location.replace(base + '/tag.html?slug=' + encodeURIComponent(slug));
+        }
       } else {
         window.location.replace(base + '/index.html');
       }

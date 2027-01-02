@@ -3,25 +3,25 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Editar Tag — TôAki</title>
-  <link rel="icon" type="image/png" href="assets/logo-toaki.png" />
+  <title>Editar Tag — toaki NFC</title>
+  <link rel="icon" type="image/png" href="assets/logo-toaki.png?v=3.000" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=2.000" />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css?v=3.000" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-inner">
       <div style="display:flex;align-items:center;gap:12px;">
-        <a href="index.html" class="brand-logo" title="TôAki NFC">
-          <img src="assets/logo-toaki.png" alt="Logo TôAki NFC" class="brand-logo-img" />
+        <a href="painel.html" class="brand-logo" title="Painel toaki NFC">
+          <img src="assets/logo-toaki.png?v=3.000" alt="Logo toaki NFC" class="brand-logo-img" />
         </a>
         <span class="tag-slug-pill" id="header-slug">/carregando...</span>
       </div>
       <div class="topbar-actions">
-        <a href="index.html" class="btn btn-secondary btn-sm">← Voltar ao Painel</a>
+        <a href="painel.html" class="btn btn-secondary btn-sm">← Voltar ao Painel</a>
         <a href="#" id="btn-view-public" target="_blank" class="btn btn-primary btn-sm">👁️ Abrir Página NFC</a>
         <button type="button" id="btn-export-static" class="btn btn-secondary btn-sm">⬇️ Baixar HTML Estático</button>
       </div>
@@ -36,7 +36,7 @@
     <div id="edit-not-found" class="panel hidden" style="text-align:center;padding:40px;">
       <h2>Tag não encontrada</h2>
       <p style="color:var(--text-muted);">Verifique o link ou selecione uma tag no painel principal.</p>
-      <a href="index.html" class="btn btn-primary">Ir para o Painel</a>
+      <a href="painel.html" class="btn btn-primary">Ir para o Painel</a>
     </div>
 
     <!-- Desbloqueio por Senha da Tag antes de editar -->
@@ -76,7 +76,7 @@
             <label for="e-slug">Extensão / Chave Primária (Imutável)</label>
             <div class="slug-input-group">
               <span class="slug-prefix" id="e-base-prefix">toaki.net.br/</span>
-              <input type="text" id="e-slug" readonly style="background:#f8fafc;color:var(--text-muted);font-weight:700;" />
+              <input type="text" id="e-slug" readonly style="background:var(--surface-soft);color:var(--text-muted);font-weight:700;" />
             </div>
           </div>
 
@@ -261,9 +261,9 @@
             </label>
           </div>
           <div class="col-6">
-            <label class="toggle-row" style="border-color:#fecaca;background:#fef2f2;">
+            <label class="toggle-row" style="border-color:rgba(239,68,68,0.45);background:rgba(239,68,68,0.12);">
               <div>
-                <strong style="color:#b91c1c;">🚨 Ativar Modo Perdido</strong>
+                <strong style="color:#fca5a5;">🚨 Ativar Modo Perdido</strong>
                 <span>Exibe um alerta vermelho urgente no topo da página NFC!</span>
               </div>
               <input type="checkbox" id="e-modo-perdido" />
@@ -318,6 +318,6 @@
 
   <div id="toast" class="toast"></div>
 
-  <script type="module" src="js/editar.js?v=2.000"></script>
+  <script type="module" src="js/editar.js?v=3.000"></script>
 </body>
 </html>

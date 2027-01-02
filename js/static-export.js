@@ -12,7 +12,7 @@ import {
   escapeHtml,
   formatPhoneBR,
   sanitizeUrl,
-} from './security.js?v=2.000';
+} from './security.js?v=3.000';
 
 export function generateStaticTagHtml(tag) {
   const vis = tag.mostrar_campos || {};

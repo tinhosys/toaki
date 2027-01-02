@@ -1,11 +1,11 @@
 {
-  "name": "TôAki NFC",
-  "short_name": "TôAki",
-  "description": "Gerenciamento de tags NFC inteligentes para chaveiros 3D, pets e mochilas.",
-  "start_url": "/",
+  "name": "toaki NFC — aproximou - conectou",
+  "short_name": "toaki",
+  "description": "Plataforma de identificação inteligente e gerenciamento de tags NFC.",
+  "start_url": "/painel.html",
   "display": "standalone",
-  "background_color": "#000000",
-  "theme_color": "#000000",
+  "background_color": "#09090B",
+  "theme_color": "#09090B",
   "icons": [
     {
       "src": "assets/logo-toaki.png",

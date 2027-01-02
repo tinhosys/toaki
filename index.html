@@ -1,618 +1,1213 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" class="scroll-smooth">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TôAki — Painel Administrativo de Tags NFC</title>
-  <link rel="icon" type="image/png" href="assets/logo-toaki.png" />
-  <link rel="apple-touch-icon" href="assets/logo-toaki.png" />
-  <link rel="manifest" href="manifest.json" />
-  <meta name="theme-color" content="#000000" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=2.001" />
-  <!-- Supabase JS v2 (carregado para modo produção) -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>toaki NFC — Identificação inteligente para tudo que importa</title>
+    <meta name="description" content="Uma tag conecta você a um perfil digital. Aproxime o celular ou escaneie o QR Code para acessar as informações autorizadas, sem instalar aplicativo. toaki — aproximou - conectou.">
+    <meta name="theme-color" content="#09090B">
+    <link rel="icon" type="image/png" href="assets/logo-toaki.png?v=3.000">
+    <link rel="apple-touch-icon" href="assets/logo-toaki.png?v=3.000">
+    <link rel="manifest" href="manifest.json">
+
+    <!-- Google Fonts: Outfit & Plus Jakarta Sans -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Tailwind CSS via CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Lucide Icons via CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- Configuração Tailwind Personalizada -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        bg: '#09090B',
+                        surface: '#131318',
+                        surfaceHover: '#1C1C24',
+                        borderSubtle: '#27272A',
+                        neon: '#8EF800',
+                        neonHover: '#A3FF2E',
+                        textMuted: '#A1A1AA',
+                    },
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+                        display: ['"Outfit"', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #09090B;
+            color: #FFFFFF;
+            overflow-x: hidden;
+        }
+
+        /* Animações NFC Pulsantes */
+        @keyframes nfcPulse {
+            0% {
+                transform: scale(0.85);
+                opacity: 0.85;
+            }
+            100% {
+                transform: scale(1.85);
+                opacity: 0;
+            }
+        }
+
+        .nfc-ring {
+            position: absolute;
+            border: 2px solid #8EF800;
+            border-radius: 9999px;
+            animation: nfcPulse 2.4s cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
+            pointer-events: none;
+        }
+        .nfc-ring-delay-1 { animation-delay: 0.8s; }
+        .nfc-ring-delay-2 { animation-delay: 1.6s; }
+
+        /* Brilho sutil de fundo */
+        .hero-glow {
+            background: radial-gradient(circle at 50% 50%, rgba(142, 248, 0, 0.14) 0%, rgba(9, 9, 11, 0) 65%);
+        }
+
+        /* Efeito de leitura NFC no celular */
+        @keyframes scanFlash {
+            0% { box-shadow: 0 0 0 0 rgba(142, 248, 0, 0.7); }
+            50% { box-shadow: 0 0 35px 8px rgba(142, 248, 0, 0.45); }
+            100% { box-shadow: 0 0 0 0 rgba(142, 248, 0, 0); }
+        }
+        .scan-active {
+            animation: scanFlash 0.9s ease-out;
+        }
+
+        /* Barra de rolagem discreta */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #09090B; }
+        ::-webkit-scrollbar-thumb { background: #27272A; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #3F3F46; }
+
+        /* Acordeão suave */
+        .faq-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.35s ease, padding 0.35s ease;
+        }
+        .faq-item.active .faq-content { max-height: 360px; }
+        .faq-item.active .faq-icon {
+            transform: rotate(180deg);
+            color: #8EF800;
+        }
+    </style>
 </head>
-<body>
-  <!-- ========================================================
-       TELA DE ACESSO (Somente Senha + Biometria Mobile)
-       ======================================================== -->
-  <section id="auth-screen" class="auth-screen">
-    <div class="auth-card">
-      <div style="display:flex;flex-direction:column;align-items:center;text-align:center;">
-        <img src="assets/logo-toaki.png" alt="Logo TôAki NFC" class="auth-logo-img" style="width:92px;height:92px;margin-bottom:14px;" />
-        <h1 style="margin:0 0 4px;font-size:1.3rem;font-weight:800;color:var(--text);">Acesso restrito</h1>
-        <p class="auth-subtitle" style="margin:0 0 22px;">
-          Gerenciamento de suas TAG NFC
-        </p>
-      </div>
+<body class="antialiased selection:bg-neon selection:text-black">
 
-      <div class="auth-tabs" role="tablist">
-        <button type="button" class="auth-tab active" id="tab-auth-admin">🔑 Admin TôAki</button>
-        <button type="button" class="auth-tab" id="tab-auth-cpf">👤 Cliente / CPF</button>
-      </div>
+    <!-- ==================== 1. NAVBAR FIXA ==================== -->
+    <header class="fixed top-0 left-0 right-0 z-50 bg-bg/85 backdrop-blur-md border-b border-borderSubtle">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-20">
+                <!-- Logo Oficial toaki NFC -->
+                <a href="#" class="flex items-center gap-3 group focus:outline-none">
+                    <img src="assets/logo-toaki.png?v=3.000" alt="Logo toaki NFC" class="w-12 h-12 rounded-full object-cover shrink-0 shadow-[0_0_18px_rgba(142,248,0,0.3)] transition-transform duration-300 group-hover:scale-105">
+                    <div class="hidden sm:block">
+                        <span class="font-display font-extrabold text-xl tracking-tight text-white">toaki <span class="text-neon">NFC</span></span>
+                        <span class="block text-[11px] text-textMuted -mt-1">aproximou - conectou</span>
+                    </div>
+                </a>
 
-      <!-- Login Admin (6 dígitos + Biometria) -->
-      <form id="login-form" class="form-grid" autocomplete="off">
-        <div class="field col-12">
-          <label for="login-password">Senha de Acesso (6 dígitos)</label>
-          <div class="password-wrap">
-            <input type="password" id="login-password" required maxlength="6" pattern="[0-9]{6}" placeholder="Digite os 6 dígitos" autocomplete="current-password" inputmode="numeric" />
-            <button type="button" class="btn-eye" data-toggle-pass="login-password" aria-label="Mostrar ou ocultar senha" title="Mostrar/ocultar senha">👁️</button>
-          </div>
-        </div>
-        <div class="col-12">
-          <button type="submit" class="btn btn-primary btn-lg btn-block" id="btn-login">
-            🔐 Entrar no Painel
-          </button>
-        </div>
-        <div class="col-12 hidden" id="bio-login-wrap">
-          <button type="button" class="btn btn-secondary btn-lg btn-block" id="btn-bio-login">
-            👆 Entrar com Biometria
-          </button>
-        </div>
-        <div id="login-error" class="col-12 hidden" style="color:#b91c1c;font-size:0.85rem;font-weight:600;text-align:center;"></div>
-      </form>
+                <!-- Links Desktop -->
+                <nav class="hidden lg:flex items-center gap-6 text-sm font-medium text-textMuted">
+                    <a href="#como-funciona" class="hover:text-white transition-colors">Como Funciona</a>
+                    <a href="#aplicacoes" class="hover:text-white transition-colors">Soluções</a>
+                    <a href="#simulador" class="hover:text-white transition-colors">Simulador</a>
+                    <a href="#personalize" class="hover:text-white transition-colors">Personalize</a>
+                    <a href="#parceiros" class="hover:text-white transition-colors">Parceiros</a>
+                    <a href="#duvidas" class="hover:text-white transition-colors">Dúvidas</a>
+                </nav>
 
-      <!-- Login Cliente / Revendedor / Consumidor Final (CPF ou CNPJ) -->
-      <form id="login-cpf-form" class="form-grid hidden" autocomplete="off">
-        <div class="field col-12">
-          <label for="login-cpf">CPF ou CNPJ</label>
-          <input type="text" id="login-cpf" required maxlength="18" inputmode="numeric" placeholder="000.000.000-00 ou CNPJ" />
-        </div>
-        <div class="field col-12">
-          <label for="login-cpf-pass">Senha de Acesso</label>
-          <div class="password-wrap">
-            <input type="password" id="login-cpf-pass" required placeholder="Digite sua senha (4+ dígitos)" />
-            <button type="button" class="btn-eye" data-toggle-pass="login-cpf-pass" aria-label="Mostrar senha">👁️</button>
-          </div>
-        </div>
-        <div class="col-12">
-          <button type="submit" class="btn btn-primary btn-lg btn-block" id="btn-login-cpf">
-            🔓 Acessar Minhas Tags
-          </button>
-        </div>
-        <div id="login-cpf-error" class="col-12 hidden" style="color:#b91c1c;font-size:0.85rem;font-weight:600;text-align:center;"></div>
-      </form>
+                <!-- Botões CTA Desktop -->
+                <div class="hidden md:flex items-center gap-3">
+                    <a href="painel.html" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-surface border border-borderSubtle hover:border-neon/60 hover:bg-surfaceHover transition-all">
+                        Acessar minha conta
+                    </a>
+                    <a href="painel.html" class="px-5 py-2.5 rounded-xl text-sm font-bold text-black bg-neon hover:bg-neonHover transition-all shadow-[0_0_20px_rgba(142,248,0,0.25)]">
+                        Ativar minha tag
+                    </a>
+                </div>
 
-      <div class="footer-version" data-app-version>Versão 2.001</div>
-    </div>
-  </section>
+                <!-- Botão Menu Mobile -->
+                <button id="mobileMenuBtn" class="lg:hidden p-2.5 rounded-xl bg-surface border border-borderSubtle text-white hover:border-neon transition-colors" aria-label="Abrir Menu">
+                    <i data-lucide="menu" class="w-6 h-6"></i>
+                </button>
+            </div>
+        </div>
 
-  <!-- ========================================================
-       PAINEL ADMINISTRATIVO (FORM 1: CADASTRO E GESTÃO DE TAGS)
-       ======================================================== -->
-  <div id="admin-app" class="hidden">
-    <header class="topbar">
-      <div class="topbar-inner">
-        <div style="display:flex;align-items:center;gap:12px;">
-          <a href="index.html" class="brand-logo" title="TôAki NFC">
-            <img src="assets/logo-toaki.png" alt="Logo TôAki NFC" class="brand-logo-img" />
-          </a>
-          <span id="header-mode-pill" class="mode-pill demo">Modo Demo</span>
+        <!-- Menu Mobile Dropdown -->
+        <div id="mobileMenu" class="hidden lg:hidden bg-surface border-b border-borderSubtle px-4 pt-2 pb-6 space-y-3">
+            <a href="#como-funciona" onclick="toggleMobileMenu()" class="block py-2 text-sm font-medium text-textMuted hover:text-white">Como Funciona</a>
+            <a href="#aplicacoes" onclick="toggleMobileMenu()" class="block py-2 text-sm font-medium text-textMuted hover:text-white">Soluções</a>
+            <a href="#simulador" onclick="toggleMobileMenu()" class="block py-2 text-sm font-medium text-textMuted hover:text-white">Simulador</a>
+            <a href="#personalize" onclick="toggleMobileMenu()" class="block py-2 text-sm font-medium text-textMuted hover:text-white">Personalize</a>
+            <a href="#parceiros" onclick="toggleMobileMenu()" class="block py-2 text-sm font-medium text-textMuted hover:text-white">Parceiros</a>
+            <a href="#duvidas" onclick="toggleMobileMenu()" class="block py-2 text-sm font-medium text-textMuted hover:text-white">Dúvidas</a>
+            <div class="pt-3 flex flex-col gap-2.5 border-t border-borderSubtle">
+                <a href="painel.html" class="w-full text-center py-3 rounded-xl text-sm font-semibold text-white bg-surfaceHover border border-borderSubtle">Acessar minha conta</a>
+                <a href="painel.html" class="w-full text-center py-3 rounded-xl text-sm font-bold text-black bg-neon">Ativar minha tag</a>
+            </div>
         </div>
-        <div class="topbar-actions">
-          <span id="header-role-pill" class="badge badge-active"></span>
-          <button type="button" class="btn btn-primary btn-sm" id="btn-toggle-new">
-            ➕ Nova Tag NFC
-          </button>
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-toggle-clients">
-            🏢 Clientes & Lotes
-          </button>
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-open-security">
-            🔐 Senha & Biometria
-          </button>
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-logout">
-            Sair
-          </button>
-        </div>
-      </div>
     </header>
 
-    <main class="container">
-      <!-- Resumo rápido -->
-      <section class="stats-grid">
-        <div class="stat-card">
-          <div class="stat-label">Total de Tags Cadastradas</div>
-          <div class="stat-value" id="stat-total">0</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">Tags Ativas</div>
-          <div class="stat-value" id="stat-active" style="color:var(--success);">0</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">Em Modo Perdido 🚨</div>
-          <div class="stat-value" id="stat-lost" style="color:var(--danger);">0</div>
-        </div>
-      </section>
+    <!-- ==================== 2. HERO SECTION ==================== -->
+    <section class="relative pt-32 pb-20 lg:pt-40 lg:pb-28 overflow-hidden">
+        <!-- Brilho ambiente -->
+        <div class="absolute top-10 right-0 w-[600px] h-[600px] hero-glow pointer-events-none"></div>
 
-      <!-- PAINEL DE CLIENTES / REVENDEDORES & GERAÇÃO DE LOTES (Somente Admin TôAki) -->
-      <section id="clients-panel" class="panel hidden">
-        <div class="panel-header">
-          <div>
-            <h2 class="panel-title">🏢 Clientes / Revendedores & Lotes de Tags</h2>
-            <p class="panel-desc">Cadastre revendedores (por CPF/CNPJ) e gere lotes pré-cadastrados (ex: x-001 até x-020) em 1 clique.</p>
-          </div>
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-close-clients">Fechar</button>
-        </div>
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 items-center">
 
-        <form id="create-client-form" class="form-grid" style="margin-bottom:22px;">
-          <div class="section-divider" style="margin-top:0;padding-top:0;border-top:none;">1. Cadastrar Novo Cliente / Revendedor</div>
-          <div class="field col-4">
-            <label for="cl-nome">Nome / Razão Social *</label>
-            <input type="text" id="cl-nome" required placeholder="Ex: Pet Shop Central" />
-          </div>
-          <div class="field col-4">
-            <label for="cl-cpf">CPF ou CNPJ *</label>
-            <input type="text" id="cl-cpf" required maxlength="18" inputmode="numeric" placeholder="000.000.000-00 ou CNPJ" />
-          </div>
-          <div class="field col-4">
-            <label for="cl-senha">Senha de Acesso do Cliente *</label>
-            <div class="password-wrap">
-              <input type="password" id="cl-senha" required minlength="4" placeholder="Mínimo 4 dígitos" />
-              <button type="button" class="btn-eye" data-toggle-pass="cl-senha" aria-label="Mostrar senha">👁️</button>
-            </div>
-          </div>
-          <div class="field col-3">
-            <label for="cl-pais">País</label>
-            <input type="text" id="cl-pais" value="BR" maxlength="3" style="text-transform:uppercase;" />
-          </div>
-          <div class="field col-3">
-            <label for="cl-cidade">Cidade</label>
-            <input type="text" id="cl-cidade" placeholder="Ex: Porto Velho" />
-          </div>
-          <div class="field col-2 col-3">
-            <label for="cl-uf">UF</label>
-            <input type="text" id="cl-uf" maxlength="2" placeholder="RO" style="text-transform:uppercase;" />
-          </div>
-          <div class="field col-3">
-            <label for="cl-tel">Telefone</label>
-            <input type="tel" id="cl-tel" placeholder="(00) 0 0000-0000" maxlength="16" inputmode="numeric" />
-          </div>
-          <div class="field col-8">
-            <label for="cl-email">E-mail</label>
-            <input type="email" id="cl-email" placeholder="contato@cliente.com" />
-          </div>
-          <div class="col-4" style="display:flex;align-items:flex-end;">
-            <button type="submit" class="btn btn-primary btn-block" id="btn-save-client">💾 Cadastrar Cliente</button>
-          </div>
-        </form>
+                <!-- Coluna Esquerda: Texto & CTAs -->
+                <div class="lg:col-span-7 space-y-7 text-center lg:text-left">
+                    <div class="inline-flex items-center gap-2.5 px-4 py-2 rounded-full bg-surface border border-borderSubtle text-xs sm:text-sm font-medium text-zinc-200">
+                        <span class="w-2.5 h-2.5 rounded-full bg-neon animate-pulse"></span>
+                        toaki NFC • aproximou - conectou • Tecnologia sem bateria
+                    </div>
 
-        <form id="batch-tags-form" class="form-grid" style="padding-top:16px;border-top:1px dashed var(--border);">
-          <div class="section-divider" style="margin-top:0;padding-top:0;border-top:none;">2. Gerar Lote de Tags Pré-Cadastradas (Venda em Atacado)</div>
-          <div class="field col-4">
-            <label for="bt-cliente">Cliente que comprou o lote *</label>
-            <select id="bt-cliente"></select>
-          </div>
-          <div class="field col-3">
-            <label for="bt-prefixo">Prefixo das Tags *</label>
-            <input type="text" id="bt-prefixo" required placeholder="Ex: petcentral (gera -001, -002...)" />
-          </div>
-          <div class="field col-2 col-3">
-            <label for="bt-qtd">Quantidade (1-100)</label>
-            <input type="text" id="bt-qtd" required inputmode="numeric" value="10" />
-          </div>
-          <div class="field col-3">
-            <label for="bt-cat">Aplicação Padrão</label>
-            <select id="bt-cat">
-              <option value="chaveiro">🔑 Chaveiro de Chaves</option>
-              <option value="cartao_virtual">🪪 Cartão Virtual</option>
-              <option value="pcd">♿ Pessoa PCD</option>
-              <option value="idoso">👴 Idoso Frágil</option>
-              <option value="pet">🐾 Pet / Coleira</option>
-              <option value="mala">🧳 Malas / Bagagem</option>
-              <option value="crianca">🧒 Criança</option>
-              <option value="mochila">🎒 Mochila e Objetos</option>
-            </select>
-          </div>
-          <div class="col-12" style="display:flex;justify-content:flex-end;">
-            <button type="submit" class="btn btn-primary" id="btn-gen-batch">⚡ Gerar Lote de Tags Agora</button>
-          </div>
-          <div id="batch-result" class="col-12 hidden" style="background:#ecfdf5;border:1px solid #6ee7b7;border-radius:12px;padding:12px;font-size:0.82rem;color:#065f46;"></div>
-        </form>
+                    <h1 class="font-display font-extrabold text-4xl sm:text-5xl lg:text-6xl tracking-tight leading-[1.08] text-white">
+                        Identificação inteligente para <span class="text-neon">tudo que importa.</span>
+                    </h1>
 
-        <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--border);">
-          <strong style="font-size:0.88rem;display:block;margin-bottom:8px;">Clientes Cadastrados:</strong>
-          <div id="clients-list" style="display:flex;flex-wrap:wrap;gap:8px;"></div>
-        </div>
-      </section>
+                    <p class="text-base sm:text-lg text-textMuted max-w-2xl mx-auto lg:mx-0 leading-relaxed">
+                        Uma tag conecta você a um perfil digital. Aproxime o celular ou escaneie o QR Code para acessar as informações que o responsável escolheu compartilhar — para <strong class="text-white font-semibold">pets, pessoas, objetos, viagens e negócios</strong>, sem precisar instalar aplicativo.
+                    </p>
 
-      <!-- FORMULÁRIO 1: Cadastro de Nova Tag -->
-      <section id="create-panel" class="panel">
-        <div class="panel-header">
-          <div>
-            <h2 class="panel-title">✨ Cadastrar Nova Tag NFC</h2>
-            <p class="panel-desc">Preencha os dados para gerar a extensão única (chave primária) e o link pronto para gravar no chaveiro 3D.</p>
-          </div>
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-collapse-form">Ocultar formulário</button>
-        </div>
+                    <div class="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3.5 pt-2">
+                        <a href="#aplicacoes" class="w-full sm:w-auto px-7 py-4 rounded-xl font-bold text-black bg-neon hover:bg-neonHover transition-all flex items-center justify-center gap-2.5 shadow-[0_0_25px_rgba(142,248,0,0.3)] active:scale-95">
+                            Conhecer as soluções
+                            <i data-lucide="arrow-down-right" class="w-4 h-4"></i>
+                        </a>
+                        <a href="painel.html" class="w-full sm:w-auto px-7 py-4 rounded-xl font-semibold text-white bg-surface border border-borderSubtle hover:border-neon hover:bg-surfaceHover transition-all flex items-center justify-center gap-2">
+                            <i data-lucide="nfc" class="w-4 h-4 text-neon"></i>
+                            Ativar minha tag
+                        </a>
+                        <button onclick="openOrderModal('Parceria / Revenda')" class="w-full sm:w-auto px-6 py-4 rounded-xl font-semibold text-zinc-200 bg-bg border border-borderSubtle hover:border-zinc-500 hover:text-white transition-all flex items-center justify-center gap-2">
+                            Seja um parceiro
+                        </button>
+                    </div>
 
-        <form id="create-tag-form" class="form-grid" novalidate>
-          <!-- Barra de Leitura NFC + LED Verde/Vermelho + Reset -->
-          <div class="nfc-scanner-bar" id="c-nfc-bar">
-            <div class="nfc-led-group">
-              <span class="nfc-led" id="c-nfc-led" title="Status da Tag NFC"></span>
-              <div>
-                <strong id="c-nfc-status-title" style="display:block;font-size:0.92rem;">Aguardando leitura da tag NFC</strong>
-                <span id="c-nfc-status-desc" class="field-hint hidden"></span>
-              </div>
-            </div>
-            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <input type="text" id="c-nfc-id" class="nfc-id-readonly" readonly placeholder="ID do Chip NFC (automático)" style="width:210px;padding:9px 12px;border-radius:10px;border:1.5px solid var(--border);font-size:0.82rem;" />
-              <button type="button" class="btn btn-primary btn-sm" id="btn-scan-nfc">📡 Ler Tag NFC</button>
-              <button type="button" class="btn btn-danger btn-sm hidden" id="btn-reset-nfc">🗑️ Resetar Tag</button>
-            </div>
-            <div id="c-nfc-details" class="hidden" style="width:100%;margin-top:8px;padding-top:10px;border-top:1px dashed var(--border);display:flex;flex-wrap:wrap;gap:8px;font-size:0.78rem;color:#334155;"></div>
-          </div>
-
-          <!-- Linha Cliente Adquirente (vermelho) + Senha de Acesso 4 dígitos (amarelo) — Imagem 3 -->
-          <div class="field col-6" id="c-cliente-wrap">
-            <label for="c-cliente">🏢 Cliente / Revendedor (quem adquiriu a tag)</label>
-            <select id="c-cliente">
-              <option value="">⚡ Venda Direta TôAki (sem intermediário)</option>
-            </select>
-          </div>
-          <div class="field col-6">
-            <label for="c-tag-pass">🔑 Senha de Acesso da Tag (4 dígitos — para consumidor editar) *</label>
-            <div style="display:flex;gap:8px;">
-              <div class="password-wrap" style="flex:1;">
-                <input type="text" id="c-tag-pass" required minlength="4" maxlength="12" placeholder="4 dígitos (ex: 4821)" autocomplete="off" />
-                <button type="button" class="btn-eye" data-toggle-pass="c-tag-pass" aria-label="Ocultar/Mostrar">👁️</button>
-              </div>
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-gen-pin4" title="Gerar nova senha de 4 dígitos">🎲 Gerar</button>
-            </div>
-          </div>
-
-          <!-- Identificação & Chave Primária -->
-          <div class="field col-4">
-            <div class="field-head">
-              <label for="c-nome">Nome Completo *</label>
-              <label class="vis-check" title="Exibir na página da tag"><input type="checkbox" id="c-vis-nome" checked /> Exibir</label>
-            </div>
-            <input type="text" id="c-nome" required placeholder="Ex: João Maria da Silva" />
-          </div>
-          <div class="field col-4">
-            <div class="field-head">
-              <label for="c-nome-popular">Nome Popular / Apelido *</label>
-              <label class="vis-check" title="Exibir na página da tag"><input type="checkbox" id="c-vis-nome-popular" checked /> Exibir</label>
-            </div>
-            <input type="text" id="c-nome-popular" required placeholder="Ex: João Maria, Thor 🐶, Luquinhas" />
-          </div>
-          <div class="field col-4">
-            <div class="field-head">
-              <label for="c-categoria">Aplicação / Tipo de Uso *</label>
-              <label class="vis-check" title="Exibir selo"><input type="checkbox" id="c-vis-categoria" checked /> Exibir</label>
-            </div>
-            <select id="c-categoria">
-              <option value="chaveiro">🔑 Chaveiro de Chaves</option>
-              <option value="cartao_virtual">🪪 Cartão Virtual (vCard .vcf)</option>
-              <option value="pcd">♿ Pessoa PCD</option>
-              <option value="idoso">👴 Idoso Frágil</option>
-              <option value="pet">🐾 Pet / Coleira</option>
-              <option value="mala">🧳 Malas / Bagagem</option>
-              <option value="crianca">🧒 Criança</option>
-              <option value="mochila">🎒 Mochila e Objetos</option>
-            </select>
-          </div>
-
-          <!-- Campos Específicos da Aplicação Escolhida -->
-          <div id="c-dynamic-extra" class="extra-box hidden"></div>
-
-          <div class="field col-8">
-            <label for="c-slug">Extensão Única (Link gravado na Tag NFC) *</label>
-            <div style="display:flex;gap:8px;align-items:stretch;flex-wrap:wrap;">
-              <div class="slug-input-group" style="flex:1;min-width:220px;">
-                <span class="slug-prefix" id="c-base-prefix">toaki.net.br/</span>
-                <input type="text" id="c-slug" required placeholder="nomeabc" pattern="^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$" />
-              </div>
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-c-quick-write-nfc" title="Gravar este link diretamente na tag NFC (padrão NFC Tools)">📡 Gravar na Tag</button>
-            </div>
-            <span class="field-hint">Este link completo (<code>https://toaki.net.br/extensao</code>) é gravado no chip NFC no padrão URI (NFC Tools).</span>
-          </div>
-
-          <div class="field col-4">
-            <label>Foto do Perfil</label>
-            <div class="photo-uploader">
-              <div class="photo-preview" id="c-photo-preview">📷</div>
-              <div style="display:flex;flex-direction:column;gap:6px;">
-                <input type="file" id="c-foto-camera" accept="image/*" capture="environment" class="hidden" />
-                <input type="file" id="c-foto-file" accept="image/*" class="hidden" />
-                <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                  <button type="button" class="btn btn-primary btn-sm" id="btn-c-camera">📷 Câmera</button>
-                  <button type="button" class="btn btn-secondary btn-sm" id="btn-c-photo">🖼️ Galeria</button>
+                    <!-- Mini métricas de confiança -->
+                    <div class="pt-3 flex flex-wrap items-center justify-center lg:justify-start gap-6 text-xs sm:text-sm text-textMuted">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="battery-charging" class="w-4 h-4 text-neon"></i>
+                            <span>Zero bateria</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="smartphone" class="w-4 h-4 text-neon"></i>
+                            <span>Android & iPhone</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="shield-check" class="w-4 h-4 text-neon"></i>
+                            <span>Dados editáveis online</span>
+                        </div>
+                        <a href="https://github.com/toakinfc/toaki/releases/latest/download/ToAki-NFC.apk" class="flex items-center gap-2 text-neon hover:underline font-semibold">
+                            <i data-lucide="download" class="w-4 h-4"></i>
+                            <span>Baixar App Android</span>
+                        </a>
+                    </div>
                 </div>
-                <div class="field-hint">Otimizado automaticamente</div>
-              </div>
-            </div>
-          </div>
 
-          <!-- Contato e Dados Pessoais -->
-          <div class="section-divider">📱 País, Telefones (até 3) e Dados Pessoais</div>
+                <!-- Coluna Direita: Simulador Interativo de Aproximação NFC -->
+                <div class="lg:col-span-5 flex flex-col items-center justify-center">
+                    <div class="relative w-full max-w-[340px] flex flex-col items-center">
 
-          <div class="field col-4">
-            <label for="c-pais">País / DDI *</label>
-            <div class="country-select-wrap">
-              <img id="c-pais-flag" class="country-flag-img" src="https://flagcdn.com/24x18/br.png" alt="Bandeira" />
-              <select id="c-pais"></select>
-            </div>
-          </div>
+                        <!-- Tag NFC Pulsante no Topo (Logo Oficial) -->
+                        <div class="relative mb-6 flex flex-col items-center cursor-pointer group" onclick="triggerHeroScan()" title="Clique para simular aproximação">
+                            <div class="relative w-24 h-24 flex items-center justify-center">
+                                <div class="nfc-ring w-24 h-24"></div>
+                                <div class="nfc-ring nfc-ring-delay-1 w-24 h-24"></div>
+                                <div class="nfc-ring nfc-ring-delay-2 w-24 h-24"></div>
+                                <img src="assets/logo-toaki.png?v=3.000" alt="Tag toaki NFC" class="relative z-10 w-20 h-20 rounded-full object-cover shadow-[0_0_25px_rgba(142,248,0,0.35)] group-hover:scale-105 transition-transform">
+                            </div>
+                            <span id="heroScanHint" class="mt-3 text-xs font-semibold text-neon tracking-wide uppercase flex items-center gap-1.5">
+                                <i data-lucide="hand" class="w-3.5 h-3.5"></i> Encoste a Tag (Clique para testar)
+                            </span>
+                        </div>
 
-          <div class="field col-8">
-            <div class="field-head">
-              <label>Telefones / WhatsApp * (máx. 3)</label>
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-c-add-phone">➕ Adicionar Telefone</button>
-            </div>
-            <div id="c-phones-list" class="multi-list"></div>
-          </div>
+                        <!-- Smartphone Interativo Hero -->
+                        <div id="heroPhone" class="w-full rounded-[2rem] bg-surface border-2 border-borderSubtle p-4 shadow-2xl transition-all duration-500">
+                            <div class="w-20 h-4 bg-bg rounded-full mx-auto mb-3 border border-borderSubtle"></div>
 
-          <div class="field col-6">
-            <div class="field-head">
-              <label for="c-email">E-mail</label>
-              <label class="vis-check" title="Exibir na página da tag"><input type="checkbox" id="c-vis-email" checked /> Exibir</label>
-            </div>
-            <input type="email" id="c-email" placeholder="nome@email.com" />
-          </div>
-          <div class="field col-6">
-            <div class="field-head">
-              <label for="c-profissao">Profissão / Descrição</label>
-              <label class="vis-check" title="Exibir na página da tag"><input type="checkbox" id="c-vis-profissao" checked /> Exibir</label>
-            </div>
-            <input type="text" id="c-profissao" placeholder="Ex: Engenheiro, Estudante, Cão dócil" />
-          </div>
+                            <!-- Estado Aguardando -->
+                            <div id="heroPhoneIdle" class="py-10 px-4 text-center space-y-3">
+                                <div class="w-12 h-12 rounded-2xl bg-surfaceHover border border-borderSubtle flex items-center justify-center mx-auto text-textMuted">
+                                    <i data-lucide="nfc" class="w-6 h-6 text-neon"></i>
+                                </div>
+                                <p class="text-sm font-semibold text-white">Pronto para leitura NFC</p>
+                                <p class="text-xs text-textMuted">Clique na tag toaki acima para simular a abertura instantânea de um perfil digital.</p>
+                            </div>
 
-          <div class="field col-4">
-            <div class="field-head">
-              <label for="c-cidade">Cidade</label>
-              <label class="vis-check" title="Exibir na página da tag"><input type="checkbox" id="c-vis-cidade" checked /> Exibir</label>
-            </div>
-            <input type="text" id="c-cidade" placeholder="Ex: São Paulo" />
-          </div>
-          <div class="field col-4">
-            <div class="field-head">
-              <label for="c-uf">UF</label>
-              <label class="vis-check" title="Exibir na página da tag"><input type="checkbox" id="c-vis-uf" checked /> Exibir</label>
-            </div>
-            <input type="text" id="c-uf" maxlength="2" placeholder="SP" style="text-transform:uppercase;" />
-          </div>
-          <div class="field col-4">
-            <div class="field-head">
-              <label for="c-sangue">Tipagem Sanguínea</label>
-              <label class="vis-check" title="Exibir na página da tag"><input type="checkbox" id="c-vis-sangue" checked /> Exibir</label>
-            </div>
-            <select id="c-sangue">
-              <option value="">Não informado</option>
-              <option value="A+">A+</option>
-              <option value="A-">A-</option>
-              <option value="B+">B+</option>
-              <option value="B-">B-</option>
-              <option value="AB+">AB+</option>
-              <option value="AB-">AB-</option>
-              <option value="O+">O+</option>
-              <option value="O-">O-</option>
-            </select>
-          </div>
+                            <!-- Estado Lido (Perfil Digital) -->
+                            <div id="heroPhoneActive" class="hidden space-y-3.5">
+                                <div class="flex items-center justify-between bg-neon/10 border border-neon/30 rounded-xl px-3 py-2">
+                                    <div class="flex items-center gap-2">
+                                        <span class="w-2 h-2 rounded-full bg-neon"></span>
+                                        <span class="text-[11px] font-bold text-neon uppercase tracking-wider">Perfil Aberto</span>
+                                    </div>
+                                    <span class="text-[10px] text-textMuted">toaki.net.br/thor</span>
+                                </div>
 
-          <div class="field col-12">
-            <div class="field-head">
-              <label for="c-endereco">Endereço Completo</label>
-              <label class="vis-check" title="Exibir na página da tag"><input type="checkbox" id="c-vis-endereco" checked /> Exibir</label>
+                                <div class="flex items-center gap-3 p-3 rounded-xl bg-bg border border-borderSubtle">
+                                    <div class="w-12 h-12 rounded-full bg-neon/15 border border-neon flex items-center justify-center text-neon shrink-0">
+                                        <i data-lucide="dog" class="w-6 h-6"></i>
+                                    </div>
+                                    <div>
+                                        <h3 class="font-display font-bold text-white text-base leading-tight">Thor (Golden Retriever)</h3>
+                                        <p class="text-xs text-textMuted">Tutor: Rafael Mendes • Vacinado</p>
+                                    </div>
+                                </div>
+
+                                <p class="text-xs text-zinc-300 bg-surfaceHover p-3 rounded-xl border border-borderSubtle">
+                                    "Olá! Se encontrou o Thor, ele é super dócil. Por favor me chame no WhatsApp ou envie sua localização!"
+                                </p>
+
+                                <div class="grid grid-cols-2 gap-2">
+                                    <button onclick="showToast('Simulação: abre conversa no WhatsApp do responsável.')" class="py-2.5 px-3 rounded-xl bg-neon text-black font-bold text-xs flex items-center justify-center gap-1.5 hover:bg-neonHover transition-colors">
+                                        <i data-lucide="message-circle" class="w-3.5 h-3.5"></i> WhatsApp
+                                    </button>
+                                    <button onclick="showToast('Simulação: compartilha localização escolhida pelo visitante via WhatsApp.')" class="py-2.5 px-3 rounded-xl bg-surfaceHover border border-borderSubtle text-white font-semibold text-xs flex items-center justify-center gap-1.5 hover:border-neon transition-colors">
+                                        <i data-lucide="map-pin" class="w-3.5 h-3.5 text-neon"></i> Encontrei
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
             </div>
-            <input type="text" id="c-endereco" placeholder="Rua, número, complemento, bairro, cidade - UF, CEP" />
-          </div>
+        </div>
+    </section>
 
-          <!-- Emergência e Cuidados Especiais -->
-          <div class="section-divider">🚨 Contatos de Emergência (até 3) e Cuidados Especiais</div>
-
-          <div class="field col-12">
-            <div class="field-head">
-              <label>Contatos de Emergência (Nome, Relação e Telefone — máx. 3)</label>
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-c-add-emg">➕ Adicionar Emergência</button>
+    <!-- ==================== 3. COMO FUNCIONA ==================== -->
+    <section id="como-funciona" class="py-20 border-t border-borderSubtle bg-surface/30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center max-w-2xl mx-auto mb-14">
+                <span class="text-xs font-bold uppercase tracking-widest text-neon">Simples, rápido e inteligente</span>
+                <h2 class="font-display font-extrabold text-3xl sm:text-4xl text-white mt-2">Como a toaki NFC funciona</h2>
+                <p class="text-textMuted mt-3 text-sm sm:text-base">Uma tag. Um perfil digital. Muitas possibilidades. Em 3 passos você conecta pessoas, pets, objetos e negócios.</p>
             </div>
-            <div id="c-emg-list" class="multi-list"></div>
-          </div>
 
-          <div class="field col-12">
-            <label for="c-cuidados">Cuidados Especiais / Observações</label>
-            <textarea id="c-cuidados" placeholder="Alergias, medicamentos, instruções caso o pet/criança/chave seja encontrado..."></textarea>
-          </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <!-- Passo 1 -->
+                <div class="p-7 rounded-2xl bg-surface border border-borderSubtle hover:border-neon/50 transition-all group">
+                    <div class="flex items-center justify-between mb-6">
+                        <div class="w-12 h-12 rounded-xl bg-neon/10 border border-neon/30 flex items-center justify-center text-neon group-hover:bg-neon group-hover:text-black transition-colors">
+                            <i data-lucide="sparkles" class="w-6 h-6"></i>
+                        </div>
+                        <span class="font-display font-black text-4xl text-borderSubtle group-hover:text-neon/30 transition-colors">01</span>
+                    </div>
+                    <h3 class="font-display font-bold text-xl text-white mb-2">Personalize o Perfil</h3>
+                    <p class="text-sm text-textMuted leading-relaxed">
+                        Escolha a categoria ideal — Pets, Crianças, Idosos, PCD, Malas, Chaveiros ou Cartão Virtual — e defina exatamente quais dados ficarão visíveis.
+                    </p>
+                </div>
 
-          <!-- Redes Sociais (Grid) -->
-          <div class="section-divider">🌐 Redes Sociais (Grid Clicável)</div>
-          <div class="col-12">
-            <div id="c-social-list" class="social-builder-list"></div>
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-c-add-social" style="margin-top:10px;">
-              ➕ Adicionar Rede Social
+                <!-- Passo 2 -->
+                <div class="p-7 rounded-2xl bg-surface border border-borderSubtle hover:border-neon/50 transition-all group">
+                    <div class="flex items-center justify-between mb-6">
+                        <div class="w-12 h-12 rounded-xl bg-neon/10 border border-neon/30 flex items-center justify-center text-neon group-hover:bg-neon group-hover:text-black transition-colors">
+                            <i data-lucide="sliders" class="w-6 h-6"></i>
+                        </div>
+                        <span class="font-display font-black text-4xl text-borderSubtle group-hover:text-neon/30 transition-colors">02</span>
+                    </div>
+                    <h3 class="font-display font-bold text-xl text-white mb-2">Ative e Gerencie Online</h3>
+                    <p class="text-sm text-textMuted leading-relaxed">
+                        Acesse o painel <strong class="text-white">toaki</strong> pelo navegador ou aplicativo Android. Atualize telefones, contatos de emergência, redes sociais ou ative o <strong class="text-white">Modo Perdido</strong> sem regravar a tag.
+                    </p>
+                </div>
+
+                <!-- Passo 3 -->
+                <div class="p-7 rounded-2xl bg-surface border border-borderSubtle hover:border-neon/50 transition-all group">
+                    <div class="flex items-center justify-between mb-6">
+                        <div class="w-12 h-12 rounded-xl bg-neon/10 border border-neon/30 flex items-center justify-center text-neon group-hover:bg-neon group-hover:text-black transition-colors">
+                            <i data-lucide="smartphone-nfc" class="w-6 h-6"></i>
+                        </div>
+                        <span class="font-display font-black text-4xl text-borderSubtle group-hover:text-neon/30 transition-colors">03</span>
+                    </div>
+                    <h3 class="font-display font-bold text-xl text-white mb-2">Aproxime ou Escaneie</h3>
+                    <p class="text-sm text-textMuted leading-relaxed">
+                        Quem encontrar aproxima um celular compatível ou escaneia o QR Code e abre o perfil diretamente no navegador, sem instalar nada, com botões de contato e envio voluntário de localização.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== 4. UNIVERSO DE APLICAÇÕES ==================== -->
+    <section id="aplicacoes" class="py-24 border-t border-borderSubtle">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center max-w-3xl mx-auto mb-10">
+                <span class="text-xs font-bold uppercase tracking-widest text-neon">Pets • Pessoas • Objetos • Viagens • Negócios</span>
+                <h2 class="font-display font-extrabold text-3xl sm:text-4xl text-white mt-2">Soluções toaki por Categoria</h2>
+                <p class="text-textMuted mt-3 text-sm sm:text-base">Uma única plataforma com perfis configuráveis para cada necessidade do seu dia a dia, da sua família ou da sua empresa.</p>
+            </div>
+
+            <!-- Filtros por Categoria -->
+            <div id="categoryFilters" class="flex flex-wrap items-center justify-center gap-2.5 mb-12">
+                <button data-cat="todas" class="filter-btn active px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-neon text-black transition-all">Todas (12)</button>
+                <button data-cat="dia-a-dia" class="filter-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-surface border border-borderSubtle text-textMuted hover:text-white hover:border-zinc-500 transition-all">Objetos & Viagens</button>
+                <button data-cat="familia-pets" class="filter-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-surface border border-borderSubtle text-textMuted hover:text-white hover:border-zinc-500 transition-all">Família & Pets</button>
+                <button data-cat="saude" class="filter-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-surface border border-borderSubtle text-textMuted hover:text-white hover:border-zinc-500 transition-all">Cuidados & SOS</button>
+                <button data-cat="negocios" class="filter-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-surface border border-borderSubtle text-textMuted hover:text-white hover:border-zinc-500 transition-all">Negócios & Eventos</button>
+                <button data-cat="criativo" class="filter-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-surface border border-borderSubtle text-textMuted hover:text-white hover:border-zinc-500 transition-all">Hospitalidade & Mais</button>
+            </div>
+
+            <!-- Grid de Cards de Aplicações -->
+            <div id="applicationsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+        </div>
+    </section>
+
+    <!-- ==================== 5. SIMULADOR INTERATIVO ==================== -->
+    <section id="simulador" class="py-24 border-t border-borderSubtle bg-surface/40">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center max-w-3xl mx-auto mb-14">
+                <span class="text-xs font-bold uppercase tracking-widest text-neon">Demonstração Interativa</span>
+                <h2 class="font-display font-extrabold text-3xl sm:text-4xl text-white mt-2">Veja Como Funciona na Prática</h2>
+                <p class="text-textMuted mt-3 text-sm sm:text-base">À esquerda, ajuste o modo perdido e a visibilidade dos campos. À direita, veja em tempo real o que aparece no celular de quem lê a tag.</p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+
+                <!-- LADO ESQUERDO: Painel de Controle do Dono -->
+                <div class="lg:col-span-7 bg-surface border border-borderSubtle rounded-3xl p-6 sm:p-8 space-y-6">
+                    <div class="flex items-center justify-between border-b border-borderSubtle pb-4">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-neon/10 border border-neon/30 flex items-center justify-center text-neon">
+                                <i data-lucide="smartphone" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <h3 class="font-display font-bold text-lg text-white">Painel toaki NFC</h3>
+                                <p class="text-xs text-textMuted">Controle de visibilidade em tempo real</p>
+                            </div>
+                        </div>
+                        <a href="painel.html" class="px-3 py-1.5 rounded-full bg-neon/15 text-neon hover:bg-neon hover:text-black transition-colors text-[11px] font-bold">
+                            Abrir Painel Real →
+                        </a>
+                    </div>
+
+                    <!-- Seletor de Perfil -->
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-textMuted mb-3">1. Escolha um cenário para testar:</label>
+                        <div id="profileSelector" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
+                    </div>
+
+                    <!-- Toggle Modo Perdido -->
+                    <div class="p-4 rounded-2xl bg-bg border border-borderSubtle flex items-center justify-between gap-4">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-red-500/15 border border-red-500/30 flex items-center justify-center text-red-400 shrink-0">
+                                <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <h4 class="font-bold text-sm text-white">Modo Perdido / Alerta Ativo</h4>
+                                <p class="text-xs text-textMuted">Exibe faixa de alerta urgente no topo da página pública.</p>
+                            </div>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                            <input type="checkbox" id="toggleLostMode" class="sr-only peer" onchange="updateSimulator()">
+                            <div class="w-12 h-6 bg-zinc-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-red-500"></div>
+                        </label>
+                    </div>
+
+                    <!-- Toggles de Privacidade -->
+                    <div class="space-y-3">
+                        <label class="block text-xs font-bold uppercase tracking-wider text-textMuted">2. Controle de Visibilidade por Campo:</label>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <label class="flex items-center justify-between p-3.5 rounded-xl bg-bg border border-borderSubtle cursor-pointer hover:border-zinc-600">
+                                <span class="text-xs font-semibold text-zinc-200">Exibir Telefone</span>
+                                <input type="checkbox" id="togglePhone" checked class="accent-neon w-4 h-4 rounded" onchange="updateSimulator()">
+                            </label>
+                            <label class="flex items-center justify-between p-3.5 rounded-xl bg-bg border border-borderSubtle cursor-pointer hover:border-zinc-600">
+                                <span class="text-xs font-semibold text-zinc-200">Cuidados / Obs</span>
+                                <input type="checkbox" id="toggleObs" checked class="accent-neon w-4 h-4 rounded" onchange="updateSimulator()">
+                            </label>
+                            <label class="flex items-center justify-between p-3.5 rounded-xl bg-bg border border-borderSubtle cursor-pointer hover:border-zinc-600">
+                                <span class="text-xs font-semibold text-zinc-200">Botão Localização</span>
+                                <input type="checkbox" id="toggleGps" checked class="accent-neon w-4 h-4 rounded" onchange="updateSimulator()">
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Mensagem Rápida Editável -->
+                    <div>
+                        <label for="customMessageInput" class="block text-xs font-bold uppercase tracking-wider text-textMuted mb-2">3. Edite a mensagem exibida ao vivo:</label>
+                        <textarea id="customMessageInput" rows="2" oninput="updateSimulator()" class="w-full rounded-xl bg-bg border border-borderSubtle px-4 py-3 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-neon transition-colors" placeholder="Digite uma mensagem personalizada..."></textarea>
+                    </div>
+                </div>
+
+                <!-- LADO DIREITO: Mockup de Smartphone -->
+                <div class="lg:col-span-5 flex justify-center">
+                    <div id="simPhoneFrame" class="w-full max-w-[360px] rounded-[2.6rem] bg-[#0B0B0F] border-[4px] border-zinc-800 p-4 shadow-[0_25px_70px_rgba(0,0,0,0.8)] relative">
+                        <div class="flex items-center justify-between px-3 pb-3 text-[11px] text-textMuted font-medium">
+                            <span>09:41</span>
+                            <div class="w-24 h-5 bg-black rounded-full border border-zinc-800"></div>
+                            <div class="flex items-center gap-1">
+                                <i data-lucide="wifi" class="w-3 h-3"></i>
+                                <i data-lucide="battery-full" class="w-3.5 h-3.5"></i>
+                            </div>
+                        </div>
+
+                        <div class="rounded-[1.8rem] bg-surface border border-borderSubtle overflow-hidden">
+                            <div id="simLostBanner" class="hidden bg-red-600 text-white px-4 py-2.5 text-center animate-pulse">
+                                <p class="text-xs font-extrabold uppercase tracking-wider flex items-center justify-center gap-1.5">
+                                    <i data-lucide="alert-octagon" class="w-4 h-4"></i> ALERTA: MODO PERDIDO
+                                </p>
+                                <p class="text-[11px] text-red-100">Por favor, entre em contato urgente!</p>
+                            </div>
+
+                            <div class="px-5 pt-5 pb-4 border-b border-borderSubtle flex items-center justify-between bg-bg/50">
+                                <div class="flex items-center gap-2">
+                                    <img src="assets/logo-toaki.png?v=3.000" alt="toaki" class="w-6 h-6 rounded-full object-cover">
+                                    <span class="font-display font-black text-white text-sm">toaki <span class="text-neon">NFC</span></span>
+                                </div>
+                                <span id="simStatusBadge" class="px-2.5 py-1 rounded-full bg-neon/15 text-neon text-[10px] font-bold uppercase tracking-wider">Perfil Ativo</span>
+                            </div>
+
+                            <div class="p-5 space-y-4">
+                                <div class="flex items-center gap-3.5">
+                                    <div id="simAvatarBox" class="w-14 h-14 rounded-2xl bg-neon/15 border border-neon/40 flex items-center justify-center text-neon shrink-0">
+                                        <i id="simAvatarIcon" data-lucide="dog" class="w-7 h-7"></i>
+                                    </div>
+                                    <div>
+                                        <h4 id="simTitle" class="font-display font-bold text-lg text-white leading-tight">Thor (Pet)</h4>
+                                        <p id="simSubtitle" class="text-xs text-textMuted mt-0.5">Tutor: Rafael Mendes</p>
+                                    </div>
+                                </div>
+
+                                <div class="p-3.5 rounded-xl bg-bg border border-borderSubtle">
+                                    <p id="simMessage" class="text-xs text-zinc-200 leading-relaxed"></p>
+                                </div>
+
+                                <div id="simObsBox" class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 flex items-start gap-2.5">
+                                    <i data-lucide="info" class="w-4 h-4 text-amber-400 shrink-0 mt-0.5"></i>
+                                    <div>
+                                        <span class="block text-[10px] font-bold uppercase tracking-wider text-amber-400">Informações Autorizadas</span>
+                                        <p id="simObsText" class="text-xs text-zinc-200 mt-0.5"></p>
+                                    </div>
+                                </div>
+
+                                <div class="space-y-2.5 pt-1">
+                                    <button onclick="showToast('Simulação: abre conversa no WhatsApp do responsável!')" class="w-full py-3 rounded-xl bg-neon hover:bg-neonHover text-black font-bold text-xs flex items-center justify-center gap-2 transition-all active:scale-95">
+                                        <i data-lucide="message-circle" class="w-4 h-4"></i>
+                                        Chamar no WhatsApp
+                                    </button>
+
+                                    <button id="simPhoneBtn" onclick="showToast('Simulação: inicia ligação para o contato autorizado.')" class="w-full py-3 rounded-xl bg-surfaceHover hover:bg-zinc-800 border border-borderSubtle text-white font-semibold text-xs flex items-center justify-center gap-2 transition-all">
+                                        <i data-lucide="phone" class="w-4 h-4 text-neon"></i>
+                                        Ligar para o Responsável
+                                    </button>
+
+                                    <button id="simGpsBtn" onclick="showToast('Simulação: visitante escolhe compartilhar a localização atual via WhatsApp.')" class="w-full py-3 rounded-xl bg-bg hover:border-neon border border-borderSubtle text-white font-semibold text-xs flex items-center justify-center gap-2 transition-all">
+                                        <i data-lucide="map-pin" class="w-4 h-4 text-neon"></i>
+                                        Enviar Minha Localização
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <p class="text-center text-[10px] text-textMuted mt-3">Simulação da página pública aberta no navegador, sem instalar app</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== 6. ESTÚDIO MONTE SUA TAG ==================== -->
+    <section id="personalize" class="py-24 border-t border-borderSubtle">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center max-w-2xl mx-auto mb-14">
+                <span class="text-xs font-bold uppercase tracking-widest text-neon">Estúdio Criativo</span>
+                <h2 class="font-display font-extrabold text-3xl sm:text-4xl text-white mt-2">Personalize sua Tag toaki</h2>
+                <p class="text-textMuted mt-3 text-sm sm:text-base">Visualize formatos e cores conceituais e manifeste seu interesse para produção personalizada ou lotes.</p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center bg-surface border border-borderSubtle rounded-3xl p-6 sm:p-10">
+
+                <!-- Controles do Estúdio -->
+                <div class="lg:col-span-7 space-y-6">
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-textMuted mb-3">1. Formato da Tag</label>
+                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5" id="shapeSelector">
+                            <button data-shape="chaveiro" onclick="setTagShape('chaveiro')" class="shape-btn active px-3.5 py-3 rounded-xl text-xs font-bold bg-neon text-black transition-all">Chaveiro Redondo</button>
+                            <button data-shape="pet" onclick="setTagShape('pet')" class="shape-btn px-3.5 py-3 rounded-xl text-xs font-semibold bg-bg border border-borderSubtle text-textMuted hover:text-white transition-all">Pingente Pet</button>
+                            <button data-shape="mala" onclick="setTagShape('mala')" class="shape-btn px-3.5 py-3 rounded-xl text-xs font-semibold bg-bg border border-borderSubtle text-textMuted hover:text-white transition-all">Tag de Mala</button>
+                            <button data-shape="pulseira" onclick="setTagShape('pulseira')" class="shape-btn px-3.5 py-3 rounded-xl text-xs font-semibold bg-bg border border-borderSubtle text-textMuted hover:text-white transition-all">Pulseira Infantil</button>
+                            <button data-shape="adesivo" onclick="setTagShape('adesivo')" class="shape-btn px-3.5 py-3 rounded-xl text-xs font-semibold bg-bg border border-borderSubtle text-textMuted hover:text-white transition-all">Cartão / Display</button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-textMuted mb-3">2. Cor Principal</label>
+                        <div class="flex flex-wrap items-center gap-3" id="colorSelector">
+                            <button onclick="setTagColor('#111115', '#FFFFFF', '#8EF800', 'Preto toaki')" class="color-btn w-10 h-10 rounded-full bg-[#111115] border-2 border-neon ring-2 ring-neon/40 transition-transform hover:scale-110" title="Preto toaki"></button>
+                            <button onclick="setTagColor('#8EF800', '#09090B', '#09090B', 'Verde-Limão Elétrico')" class="color-btn w-10 h-10 rounded-full bg-[#8EF800] border-2 border-borderSubtle transition-transform hover:scale-110" title="Verde-Limão Elétrico"></button>
+                            <button onclick="setTagColor('#F4F4F5', '#09090B', '#09090B', 'Branco Minimalista')" class="color-btn w-10 h-10 rounded-full bg-[#F4F4F5] border-2 border-borderSubtle transition-transform hover:scale-110" title="Branco Minimalista"></button>
+                            <button onclick="setTagColor('#1E3A8A', '#FFFFFF', '#8EF800', 'Azul Marinho')" class="color-btn w-10 h-10 rounded-full bg-[#1E3A8A] border-2 border-borderSubtle transition-transform hover:scale-110" title="Azul Marinho"></button>
+                            <button onclick="setTagColor('#EA580C', '#FFFFFF', '#FFFFFF', 'Laranja Alerta')" class="color-btn w-10 h-10 rounded-full bg-[#EA580C] border-2 border-borderSubtle transition-transform hover:scale-110" title="Laranja Alerta"></button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="tagTextInput" class="block text-xs font-bold uppercase tracking-wider text-textMuted mb-2">3. Texto Gravado na Frente</label>
+                        <input type="text" id="tagTextInput" maxlength="20" value="THOR" oninput="updateTagPreview()" class="w-full rounded-xl bg-bg border border-borderSubtle px-4 py-3 text-sm font-bold text-white uppercase tracking-wider focus:outline-none focus:border-neon" placeholder="Ex: NOME, PET OU EMPRESA">
+                    </div>
+
+                    <label class="flex items-center justify-between p-4 rounded-xl bg-bg border border-borderSubtle cursor-pointer hover:border-zinc-600">
+                        <div class="flex items-center gap-3">
+                            <i data-lucide="qr-code" class="w-5 h-5 text-neon"></i>
+                            <div>
+                                <span class="block text-sm font-semibold text-white">Incluir QR Code de apoio no verso</span>
+                                <span class="block text-xs text-textMuted">Compatibilidade também com celulares sem NFC via câmera.</span>
+                            </div>
+                        </div>
+                        <input type="checkbox" id="tagQrCheck" checked class="accent-neon w-5 h-5 rounded" onchange="updateTagPreview()">
+                    </label>
+                </div>
+
+                <!-- Preview Visual da Tag -->
+                <div class="lg:col-span-5 flex flex-col items-center justify-center bg-bg border border-borderSubtle rounded-2xl p-8 min-h-[360px] relative">
+                    <span class="absolute top-4 left-4 text-[10px] font-bold uppercase tracking-widest text-textMuted">Prévia Conceitual</span>
+
+                    <div id="tagVisual" class="transition-all duration-300 flex flex-col items-center justify-center shadow-2xl relative select-none" style="background-color: #111115; color: #FFFFFF; border: 4px solid #8EF800; width: 190px; height: 190px; border-radius: 9999px;">
+                        <div id="tagHole" class="absolute top-3 w-4 h-4 rounded-full bg-bg border-2 border-zinc-600"></div>
+                        <span id="tagPreviewText" class="font-display font-black text-2xl tracking-wide text-center px-4 break-words">THOR</span>
+                        <div class="flex items-center gap-1.5 mt-2 opacity-90">
+                            <i data-lucide="wifi" class="w-4 h-4 rotate-90"></i>
+                            <span class="font-display font-extrabold text-[10px] tracking-widest uppercase">toaki NFC</span>
+                        </div>
+                    </div>
+
+                    <div id="tagQrBadge" class="mt-5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface border border-borderSubtle text-[11px] text-textMuted">
+                        <i data-lucide="qr-code" class="w-3.5 h-3.5 text-neon"></i> Com QR Code no verso
+                    </div>
+
+                    <button onclick="openOrderFromStudio()" class="mt-6 w-full py-3.5 px-6 rounded-xl bg-neon hover:bg-neonHover text-black font-bold text-sm transition-all shadow-[0_0_20px_rgba(142,248,0,0.2)]">
+                        Tenho interesse nesta tag
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== 7. DIFERENCIAIS & AVISO TÉCNICO ==================== -->
+    <section id="diferenciais" class="py-24 border-t border-borderSubtle bg-surface/30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center max-w-2xl mx-auto mb-14">
+                <span class="text-xs font-bold uppercase tracking-widest text-neon">Por que escolher toaki</span>
+                <h2 class="font-display font-extrabold text-3xl sm:text-4xl text-white mt-2">Tecnologia prática e transparente</h2>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div class="p-6 rounded-2xl bg-surface border border-borderSubtle">
+                    <i data-lucide="battery-off" class="w-7 h-7 text-neon mb-4"></i>
+                    <h3 class="font-display font-bold text-lg text-white mb-2">Sem Bateria</h3>
+                    <p class="text-sm text-textMuted">Tecnologia NFC passiva que funciona sem recargas ou pilhas, ativada na aproximação do celular.</p>
+                </div>
+                <div class="p-6 rounded-2xl bg-surface border border-borderSubtle">
+                    <i data-lucide="refresh-cw" class="w-7 h-7 text-neon mb-4"></i>
+                    <h3 class="font-display font-bold text-lg text-white mb-2">Dados Sempre Editáveis</h3>
+                    <p class="text-sm text-textMuted">Altere telefones, contatos de emergência, redes sociais ou ative o Modo Perdido mantendo a mesma URL da tag.</p>
+                </div>
+                <div class="p-6 rounded-2xl bg-surface border border-borderSubtle">
+                    <i data-lucide="zap" class="w-7 h-7 text-neon mb-4"></i>
+                    <h3 class="font-display font-bold text-lg text-white mb-2">Sem App para Quem Lê</h3>
+                    <p class="text-sm text-textMuted">Quem encontra seu item ou pet abre o perfil direto no navegador, sem precisar criar conta ou baixar aplicativo.</p>
+                </div>
+                <div class="p-6 rounded-2xl bg-surface border border-borderSubtle">
+                    <i data-lucide="lock" class="w-7 h-7 text-neon mb-4"></i>
+                    <h3 class="font-display font-bold text-lg text-white mb-2">Controle de Visibilidade</h3>
+                    <p class="text-sm text-textMuted">Você decide campo a campo quais informações ficam públicas e pode desativar a tag a qualquer momento.</p>
+                </div>
+                <div class="p-6 rounded-2xl bg-surface border border-borderSubtle">
+                    <i data-lucide="contact" class="w-7 h-7 text-neon mb-4"></i>
+                    <h3 class="font-display font-bold text-lg text-white mb-2">Cartão Virtual (.vcf)</h3>
+                    <p class="text-sm text-textMuted">No modo profissional, visitantes salvam seus dados de contato e redes sociais direto na agenda do celular.</p>
+                </div>
+                <div class="p-6 rounded-2xl bg-surface border border-borderSubtle">
+                    <i data-lucide="globe" class="w-7 h-7 text-neon mb-4"></i>
+                    <h3 class="font-display font-bold text-lg text-white mb-2">NFC + QR Code</h3>
+                    <p class="text-sm text-textMuted">Compatível com celulares Android e iPhone com leitor NFC, além de leitura via QR Code pela câmera.</p>
+                </div>
+            </div>
+
+            <!-- Aviso Técnico Honesto (Briefing) -->
+            <div class="mt-10 p-5 rounded-2xl bg-bg border border-borderSubtle flex items-start gap-3.5 max-w-4xl mx-auto">
+                <i data-lucide="info" class="w-5 h-5 text-neon shrink-0 mt-0.5"></i>
+                <p class="text-xs sm:text-sm text-textMuted leading-relaxed">
+                    <strong class="text-white">Aviso importante de funcionamento:</strong> a tecnologia NFC <strong class="text-white">não é um rastreador GPS</strong> e não realiza rastreamento contínuo por satélite. O acesso ao perfil digital depende de conexão à internet e de um aparelho compatível com NFC (ou câmera para leitura do QR Code). O compartilhamento de localização ocorre apenas quando o visitante decide enviar voluntariamente pelo botão de contato.
+                </p>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== 8. PARCEIROS, REVENDEDORES & APP ANDROID ==================== -->
+    <section id="parceiros" class="py-24 border-t border-borderSubtle">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 items-stretch">
+                <!-- Card Parceiros -->
+                <div class="p-8 sm:p-10 rounded-3xl bg-surface border border-borderSubtle flex flex-col justify-between space-y-6">
+                    <div class="space-y-4">
+                        <span class="text-xs font-bold uppercase tracking-widest text-neon">Empresas & Revendedores</span>
+                        <h2 class="font-display font-extrabold text-2xl sm:text-3xl text-white">Seja um Parceiro toaki</h2>
+                        <p class="text-sm text-textMuted leading-relaxed">
+                            Revenda lotes de tags pré-cadastradas para pet shops, escolas, eventos, hotéis, imobiliárias ou equipes corporativas. Cada revendedor possui acesso isolado por CPF/CNPJ para gerenciar seus lotes, e cada consumidor final gerencia sua própria tag com segurança.
+                        </p>
+                    </div>
+                    <div class="flex flex-wrap gap-3">
+                        <button onclick="openOrderModal('Parceria / Revenda')" class="px-6 py-3.5 rounded-xl bg-neon hover:bg-neonHover text-black font-bold text-sm transition-all">
+                            Seja um parceiro
+                        </button>
+                        <a href="painel.html" class="px-6 py-3.5 rounded-xl bg-bg border border-borderSubtle hover:border-neon text-white font-semibold text-sm transition-all">
+                            Área do Parceiro / Cliente
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Card App Android & Panfleto -->
+                <div class="p-8 sm:p-10 rounded-3xl bg-gradient-to-br from-surface via-surfaceHover to-bg border border-neon/30 flex flex-col justify-between space-y-6">
+                    <div class="space-y-4">
+                        <span class="text-xs font-bold uppercase tracking-widest text-neon">App Android Oficial</span>
+                        <h2 class="font-display font-extrabold text-2xl sm:text-3xl text-white">Gerencie e Grave Tags pelo Celular</h2>
+                        <p class="text-sm text-textMuted leading-relaxed">
+                            O aplicativo Android <strong class="text-white">toaki NFC</strong> permite ler o ID do chip, gravar o link oficial no padrão NDEF, proteger a tag por senha, tirar fotos pela câmera e entrar com biometria do aparelho.
+                        </p>
+                    </div>
+                    <div class="flex flex-wrap gap-3">
+                        <a href="https://github.com/toakinfc/toaki/releases/latest/download/ToAki-NFC.apk" class="px-6 py-3.5 rounded-xl bg-neon hover:bg-neonHover text-black font-bold text-sm transition-all inline-flex items-center gap-2">
+                            <i data-lucide="download" class="w-4 h-4"></i>
+                            Baixar App Android (.APK)
+                        </a>
+                        <a href="painel.html" class="px-6 py-3.5 rounded-xl bg-bg border border-borderSubtle hover:border-neon text-white font-semibold text-sm transition-all inline-flex items-center gap-2">
+                            <i data-lucide="log-in" class="w-4 h-4 text-neon"></i>
+                            Acessar pela Web
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== 9. PERGUNTAS FREQUENTES (FAQ) ==================== -->
+    <section id="duvidas" class="py-24 border-t border-borderSubtle bg-surface/30">
+        <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center mb-12">
+                <span class="text-xs font-bold uppercase tracking-widest text-neon">Transparência Total</span>
+                <h2 class="font-display font-extrabold text-3xl sm:text-4xl text-white mt-2">Dúvidas Frequentes</h2>
+            </div>
+
+            <div class="space-y-3" id="faqContainer">
+                <div class="faq-item rounded-2xl bg-surface border border-borderSubtle overflow-hidden">
+                    <button onclick="toggleFaq(this)" class="w-full px-6 py-5 text-left flex items-center justify-between gap-4 font-display font-bold text-white hover:text-neon transition-colors">
+                        <span>A tag precisa de bateria ou chip de internet?</span>
+                        <i data-lucide="chevron-down" class="faq-icon w-5 h-5 text-textMuted transition-transform duration-300 shrink-0"></i>
+                    </button>
+                    <div class="faq-content px-6">
+                        <p class="pb-5 text-sm text-textMuted leading-relaxed">
+                            Não! A tag toaki utiliza tecnologia NFC passiva. Ela não possui bateria e não precisa ser carregada. Ela é ativada na hora pelo sinal do celular compatível de quem aproxima.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="faq-item rounded-2xl bg-surface border border-borderSubtle overflow-hidden">
+                    <button onclick="toggleFaq(this)" class="w-full px-6 py-5 text-left flex items-center justify-between gap-4 font-display font-bold text-white hover:text-neon transition-colors">
+                        <span>A tag tem rastreador GPS em tempo real?</span>
+                        <i data-lucide="chevron-down" class="faq-icon w-5 h-5 text-textMuted transition-transform duration-300 shrink-0"></i>
+                    </button>
+                    <div class="faq-content px-6">
+                        <p class="pb-5 text-sm text-textMuted leading-relaxed">
+                            Não. Como a tag é passiva (sem bateria), ela não faz rastreamento contínuo por satélite. Quando alguém encontra seu pet ou objeto e abre o perfil, essa pessoa pode optar por clicar em <strong class="text-white">"Enviar minha localização"</strong> para compartilhar o ponto atual com você via WhatsApp.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="faq-item rounded-2xl bg-surface border border-borderSubtle overflow-hidden">
+                    <button onclick="toggleFaq(this)" class="w-full px-6 py-5 text-left flex items-center justify-between gap-4 font-display font-bold text-white hover:text-neon transition-colors">
+                        <span>Quem encontrar precisa ter o aplicativo instalado?</span>
+                        <i data-lucide="chevron-down" class="faq-icon w-5 h-5 text-textMuted transition-transform duration-300 shrink-0"></i>
+                    </button>
+                    <div class="faq-content px-6">
+                        <p class="pb-5 text-sm text-textMuted leading-relaxed">
+                            Não! Quem aproxima o celular ou escaneia o QR Code abre a página pública da tag diretamente no navegador (Chrome ou Safari), sem precisar instalar aplicativo ou criar conta.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="faq-item rounded-2xl bg-surface border border-borderSubtle overflow-hidden">
+                    <button onclick="toggleFaq(this)" class="w-full px-6 py-5 text-left flex items-center justify-between gap-4 font-display font-bold text-white hover:text-neon transition-colors">
+                        <span>Posso alterar os dados depois que a tag for gravada?</span>
+                        <i data-lucide="chevron-down" class="faq-icon w-5 h-5 text-textMuted transition-transform duration-300 shrink-0"></i>
+                    </button>
+                    <div class="faq-content px-6">
+                        <p class="pb-5 text-sm text-textMuted leading-relaxed">
+                            Sim! No chip NFC fica gravado apenas o link seguro da plataforma (<code class="text-neon">toaki.net.br/sua-tag</code>). Você pode editar seus dados, ocultar campos ou ativar o Modo Perdido quantas vezes quiser sem precisar regravar a tag.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="faq-item rounded-2xl bg-surface border border-borderSubtle overflow-hidden">
+                    <button onclick="toggleFaq(this)" class="w-full px-6 py-5 text-left flex items-center justify-between gap-4 font-display font-bold text-white hover:text-neon transition-colors">
+                        <span>Como funciona a privacidade e a segurança dos dados?</span>
+                        <i data-lucide="chevron-down" class="faq-icon w-5 h-5 text-textMuted transition-transform duration-300 shrink-0"></i>
+                    </button>
+                    <div class="faq-content px-6">
+                        <p class="pb-5 text-sm text-textMuted leading-relaxed">
+                            Você controla quais campos aparecem na página pública (como endereço, e-mail, telefone ou cuidados especiais), pode proteger a edição com senha exclusiva da tag e desativar o acesso público instantaneamente pelo painel.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== 10. CTA FINAL & FOOTER ==================== -->
+    <section class="py-20 px-4 sm:px-6 lg:px-8">
+        <div class="max-w-5xl mx-auto rounded-3xl bg-gradient-to-br from-surface via-surfaceHover to-bg border border-neon/30 p-8 sm:p-14 text-center relative overflow-hidden">
+            <div class="relative z-10 max-w-2xl mx-auto space-y-6">
+                <h2 class="font-display font-extrabold text-3xl sm:text-4xl text-white">Pronto para conectar o que importa?</h2>
+                <p class="text-textMuted text-sm sm:text-base">Já tem sua tag? Ative ou gerencie agora no painel. Quer encomendar unidades personalizadas ou ser parceiro? Registre seu interesse.</p>
+                <div class="flex flex-col sm:flex-row items-center justify-center gap-4 pt-2">
+                    <a href="painel.html" class="w-full sm:w-auto px-8 py-4 rounded-xl bg-neon hover:bg-neonHover text-black font-bold text-sm transition-all shadow-[0_0_25px_rgba(142,248,0,0.3)]">
+                        Acessar minha conta / Ativar tag
+                    </a>
+                    <button onclick="openOrderModal('Interesse Individual / Lote')" class="w-full sm:w-auto px-8 py-4 rounded-xl bg-bg border border-borderSubtle hover:border-neon text-white font-semibold text-sm transition-all">
+                        Tenho interesse
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <footer class="border-t border-borderSubtle py-12 bg-bg">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between gap-6">
+            <div class="flex items-center gap-3">
+                <img src="assets/logo-toaki.png?v=3.000" alt="Logo toaki NFC" class="w-11 h-11 rounded-full object-cover">
+                <div>
+                    <span class="font-display font-bold text-white">toaki <span class="text-neon">NFC</span></span>
+                    <p class="text-xs text-textMuted">aproximou - conectou • toaki.net.br</p>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-center gap-6 text-xs text-textMuted">
+                <a href="#como-funciona" class="hover:text-white transition-colors">Como Funciona</a>
+                <a href="#aplicacoes" class="hover:text-white transition-colors">Soluções</a>
+                <a href="#simulador" class="hover:text-white transition-colors">Simulador</a>
+                <a href="painel.html" class="hover:text-neon transition-colors font-semibold text-zinc-200">Acessar Painel</a>
+                <a href="https://github.com/toakinfc/toaki/releases/latest/download/ToAki-NFC.apk" class="hover:text-neon transition-colors">App Android</a>
+            </div>
+
+            <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-surface border border-borderSubtle text-xs text-zinc-400">
+                <span class="w-2 h-2 rounded-full bg-neon"></span>
+                <span>Versão 3.000</span>
+            </div>
+        </div>
+    </footer>
+
+    <!-- ==================== MODAL DE INTERESSE / PARCERIA ==================== -->
+    <div id="orderModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+        <div class="bg-surface border border-borderSubtle rounded-3xl max-w-lg w-full p-6 sm:p-8 relative shadow-2xl">
+            <button onclick="closeOrderModal()" class="absolute top-5 right-5 p-2 rounded-xl bg-bg border border-borderSubtle text-textMuted hover:text-white transition-colors" aria-label="Fechar">
+                <i data-lucide="x" class="w-5 h-5"></i>
             </button>
-          </div>
 
-          <!-- Consumidor Final (Opcional — quem pode editar só esta tag, sem resetar) -->
-          <div class="section-divider">👤 Consumidor Final (Opcional — acesso exclusivo a esta tag por CPF + Senha)</div>
-          <div class="field col-3">
-            <label for="c-cons-nome">Nome do Consumidor</label>
-            <input type="text" id="c-cons-nome" placeholder="Nome de quem vai usar" />
-          </div>
-          <div class="field col-3">
-            <label for="c-cons-cpf">CPF do Consumidor</label>
-            <input type="text" id="c-cons-cpf" maxlength="14" inputmode="numeric" placeholder="000.000.000-00" />
-          </div>
-          <div class="field col-3">
-            <label for="c-cons-tel">Telefone do Consumidor</label>
-            <input type="tel" id="c-cons-tel" maxlength="16" inputmode="numeric" placeholder="(00) 0 0000-0000" />
-          </div>
-          <div class="field col-3">
-            <label for="c-cons-email">E-mail do Consumidor</label>
-            <input type="email" id="c-cons-email" placeholder="consumidor@email.com" />
-          </div>
+            <div class="mb-6">
+                <span class="text-xs font-bold uppercase tracking-widest text-neon">Atendimento toaki</span>
+                <h3 class="font-display font-extrabold text-2xl text-white mt-1">Tenho Interesse / Parceria</h3>
+                <p class="text-xs text-textMuted mt-1">Preencha os dados abaixo para montar sua solicitação de contato ou orçamento personalizado.</p>
+            </div>
 
-          <div class="col-12" style="display:flex;justify-content:flex-end;gap:10px;margin-top:8px;">
-            <button type="reset" class="btn btn-secondary">Limpar</button>
-            <button type="submit" class="btn btn-primary btn-lg" id="btn-c-submit">
-              💾 Salvar Tag e Gerar Link NFC
-            </button>
-          </div>
-        </form>
-      </section>
+            <form id="orderForm" onsubmit="submitOrder(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Seu Nome ou Empresa</label>
+                    <input type="text" id="orderName" required class="w-full rounded-xl bg-bg border border-borderSubtle px-4 py-3 text-sm text-white focus:outline-none focus:border-neon" placeholder="Ex: Maria Silva">
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Linha de Interesse</label>
+                        <select id="orderType" class="w-full rounded-xl bg-bg border border-borderSubtle px-3.5 py-3 text-sm text-white focus:outline-none focus:border-neon">
+                            <option value="Pet (Pingente)">TOAKI PET</option>
+                            <option value="Chaveiro Inteligente">TOAKI FIND (Chaveiros/Objetos)</option>
+                            <option value="Mala de Viagem">TOAKI TRAVEL (Malas)</option>
+                            <option value="Cartão Virtual / Negócios">TOAKI BUSINESS (Cartão Digital)</option>
+                            <option value="Criança / Idoso / PCD">TOAKI KIDS / SENIOR / INCLUSÃO</option>
+                            <option value="Parceria / Revenda">Parceria / Revenda (Lotes)</option>
+                            <option value="Interesse Individual / Lote">Outro / Lote Corporativo</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Quantidade Estimada</label>
+                        <input type="number" id="orderQty" min="1" value="1" required class="w-full rounded-xl bg-bg border border-borderSubtle px-4 py-3 text-sm text-white focus:outline-none focus:border-neon">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Contato (WhatsApp ou E-mail)</label>
+                    <input type="text" id="orderContact" required class="w-full rounded-xl bg-bg border border-borderSubtle px-4 py-3 text-sm text-white focus:outline-none focus:border-neon" placeholder="(00) 0 0000-0000 ou seu@email.com">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Detalhes da Personalização</label>
+                    <textarea id="orderDetails" rows="3" class="w-full rounded-xl bg-bg border border-borderSubtle px-4 py-3 text-sm text-white focus:outline-none focus:border-neon" placeholder="Cor desejada, nome para gravar ou observações..."></textarea>
+                </div>
 
-      <!-- LISTAGEM DE TODAS AS TAGS -->
-      <section class="panel">
-        <div class="panel-header">
-          <div>
-            <h2 class="panel-title">🏷️ Todas as Tags Cadastradas</h2>
-            <p class="panel-desc">Gerencie, edite, grave na tag NFC ou baixe a página HTML estática de cada chaveiro.</p>
-          </div>
+                <button type="submit" class="w-full py-3.5 rounded-xl bg-neon hover:bg-neonHover text-black font-bold text-sm transition-all flex items-center justify-center gap-2">
+                    <i data-lucide="mail" class="w-4 h-4"></i>
+                    Enviar por E-mail (toakinfc@gmail.com)
+                </button>
+            </form>
         </div>
-
-        <div class="search-bar">
-          <input type="search" id="search-tags" placeholder="Buscar por nome, apelido, extensão (slug) ou cidade..." />
-          <select id="filter-client" class="hidden" style="padding:11px 14px;border-radius:12px;border:1.5px solid var(--border);font-family:inherit;">
-            <option value="">Todos os clientes</option>
-            <option value="__direct__">⚡ Venda Direta TôAki</option>
-          </select>
-          <select id="filter-category" style="padding:11px 14px;border-radius:12px;border:1.5px solid var(--border);font-family:inherit;">
-            <option value="">Todas as aplicações</option>
-            <option value="chaveiro">🔑 Chaveiro de Chaves</option>
-            <option value="cartao_virtual">🪪 Cartão Virtual</option>
-            <option value="pcd">♿ Pessoa PCD</option>
-            <option value="idoso">👴 Idoso Frágil</option>
-            <option value="pet">🐾 Pet / Coleira</option>
-            <option value="mala">🧳 Malas / Bagagem</option>
-            <option value="crianca">🧒 Criança</option>
-            <option value="mochila">🎒 Mochila e Objetos</option>
-          </select>
-        </div>
-
-        <div id="tags-list" class="tags-grid"></div>
-        <div id="tags-empty" class="hidden" style="text-align:center;padding:36px 16px;color:var(--text-muted);">
-          Nenhuma tag encontrada com esse filtro.
-        </div>
-      </section>
-      <footer class="app-footer">
-        <span data-app-version></span>
-      </footer>
-    </main>
-  </div>
-
-  <!-- Modal NFC / QR Code -->
-  <div id="nfc-modal" class="modal-backdrop hidden">
-    <div class="modal-box">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-        <h3 style="margin:0;font-size:1.1rem;">📡 Gravar Tag NFC / QR Code</h3>
-        <button type="button" class="btn btn-secondary btn-sm" id="btn-close-modal">✕</button>
-      </div>
-      <p style="font-size:0.86rem;color:var(--text-muted);margin-top:0;">
-        Link público pronto para gravar na sua tag NFC (NTAG213 / NTAG215) do chaveiro 3D:
-      </p>
-      <div style="display:flex;gap:8px;margin-bottom:14px;">
-        <input type="text" id="modal-nfc-url" readonly style="flex:1;padding:10px 12px;border-radius:10px;border:1.5px solid var(--border);font-family:monospace;font-size:0.85rem;" />
-        <button type="button" class="btn btn-primary btn-sm" id="btn-copy-nfc">Copiar</button>
-      </div>
-      <div style="text-align:center;background:#f8fafc;border:1px solid var(--border);border-radius:16px;padding:16px;margin-bottom:14px;">
-        <img id="modal-qr-img" alt="QR Code da tag" style="width:180px;height:180px;margin:0 auto;border-radius:10px;" />
-        <div class="field-hint" style="margin-top:8px;">Escaneie com a câmera ou grave o link acima na tag NFC.</div>
-      </div>
-      <div style="background:#f8fafc;border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:12px;">
-        <label style="display:flex;align-items:center;gap:8px;font-size:0.84rem;font-weight:700;cursor:pointer;">
-          <input type="checkbox" id="modal-nfc-protect" style="width:16px;height:16px;accent-color:var(--primary);" />
-          <span>🔒 Travar gravação no chip NFC com senha (opcional — NTAG213/215/216)</span>
-        </label>
-        <div class="field" style="margin-top:8px;">
-          <div class="password-wrap">
-            <input type="password" id="modal-nfc-pass" placeholder="Senha da tag (se marcar a trava acima)" style="padding:9px 12px;font-size:0.85rem;" />
-            <button type="button" class="btn-eye" data-toggle-pass="modal-nfc-pass" aria-label="Mostrar senha">👁️</button>
-          </div>
-          <span class="field-hint">A leitura continua livre para qualquer celular abrir o link; a trava impede apagar o chip.</span>
-        </div>
-      </div>
-      <button type="button" class="btn btn-primary btn-block" id="btn-write-nfc">
-        📲 Gravar Link na Tag NFC Agora
-      </button>
-      <div id="nfc-write-status" class="field-hint" style="text-align:center;margin-top:8px;"></div>
     </div>
-  </div>
 
-  <!-- Modal Senha & Biometria -->
-  <div id="security-modal" class="modal-backdrop hidden">
-    <div class="modal-box">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-        <h3 style="margin:0;font-size:1.1rem;">🔐 Senha & Biometria</h3>
-        <button type="button" class="btn btn-secondary btn-sm" id="btn-close-security">✕</button>
-      </div>
-
-      <div id="pin-status-banner" style="padding:10px 12px;border-radius:12px;font-size:0.82rem;font-weight:600;margin-bottom:14px;background:#f8fafc;border:1px solid var(--border);color:#334155;"></div>
-
-      <form id="change-password-form" class="form-grid" style="margin-bottom:18px;">
-        <div class="field col-12">
-          <label for="sec-cur-pass">Senha Atual (ou Senha do Administrador)</label>
-          <div class="password-wrap">
-            <input type="password" id="sec-cur-pass" required maxlength="6" inputmode="numeric" placeholder="6 dígitos (padrão: 000000)" />
-            <button type="button" class="btn-eye" data-toggle-pass="sec-cur-pass" aria-label="Mostrar senha">👁️</button>
-          </div>
+    <!-- ==================== TOAST DE FEEDBACK ==================== -->
+    <div id="toast" class="fixed bottom-6 right-6 z-50 translate-y-24 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="bg-surface border border-neon/60 text-white px-5 py-3.5 rounded-2xl shadow-[0_10px_40px_rgba(0,0,0,0.6)] flex items-center gap-3 max-w-sm">
+            <div class="w-8 h-8 rounded-full bg-neon/15 flex items-center justify-center text-neon shrink-0">
+                <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+            </div>
+            <p id="toastMessage" class="text-xs sm:text-sm font-medium"></p>
         </div>
-        <div class="field col-6">
-          <label for="sec-new-pass">Nova Senha (6 dígitos)</label>
-          <div class="password-wrap">
-            <input type="password" id="sec-new-pass" required maxlength="6" pattern="[0-9]{6}" inputmode="numeric" placeholder="6 dígitos" />
-            <button type="button" class="btn-eye" data-toggle-pass="sec-new-pass" aria-label="Mostrar senha">👁️</button>
-          </div>
-        </div>
-        <div class="field col-6">
-          <label for="sec-confirm-pass">Confirmar Nova Senha</label>
-          <div class="password-wrap">
-            <input type="password" id="sec-confirm-pass" required maxlength="6" pattern="[0-9]{6}" inputmode="numeric" placeholder="Repita os 6 dígitos" />
-            <button type="button" class="btn-eye" data-toggle-pass="sec-confirm-pass" aria-label="Mostrar senha">👁️</button>
-          </div>
-        </div>
-        <div class="col-12">
-          <button type="submit" class="btn btn-primary btn-block" id="btn-save-password">
-            💾 Alterar Senha de Acesso
-          </button>
-        </div>
-      </form>
-
-      <div style="padding-top:16px;border-top:1px solid var(--border);">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
-          <div>
-            <strong style="display:block;font-size:0.92rem;">👆 Acesso por Biometria</strong>
-            <span id="bio-status-text" class="field-hint">Use sua digital ou reconhecimento facial para entrar no app.</span>
-          </div>
-          <label class="switch-wrap" title="Ativar ou desativar biometria">
-            <span id="bio-switch-state" class="switch-label-state">OFF</span>
-            <span class="switch-control">
-              <input type="checkbox" id="bio-switch-input" />
-              <span class="switch-slider"></span>
-            </span>
-          </label>
-        </div>
-      </div>
     </div>
-  </div>
 
-  <!-- Modal Aviso Duplo de Reset da Tag NFC -->
-  <div id="reset-modal" class="modal-backdrop hidden">
-    <div class="modal-box">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-        <h3 style="margin:0;font-size:1.1rem;color:#b91c1c;" id="reset-modal-title">⚠️ Aviso 1/2 — Resetar Tag NFC</h3>
-        <button type="button" class="btn btn-secondary btn-sm" id="btn-close-reset">✕</button>
-      </div>
-      <p id="reset-modal-msg" style="font-size:0.9rem;color:#334155;margin:0 0 14px;"></p>
-      <div id="reset-pass-group" class="field hidden" style="margin-bottom:16px;">
-        <label for="reset-tag-pass">Digite a Senha da Tag para autorizar o Reset *</label>
-        <div class="password-wrap">
-          <input type="password" id="reset-tag-pass" placeholder="Senha cadastrada nesta tag" autocomplete="off" />
-          <button type="button" class="btn-eye" data-toggle-pass="reset-tag-pass" aria-label="Mostrar senha">👁️</button>
-        </div>
-      </div>
-      <div style="display:flex;justify-content:flex-end;gap:10px;">
-        <button type="button" class="btn btn-secondary" id="btn-cancel-reset">Cancelar</button>
-        <button type="button" class="btn btn-danger" id="btn-confirm-reset">Continuar (1/2)</button>
-      </div>
-    </div>
-  </div>
+    <!-- ==================== JAVASCRIPT INTERATIVO ==================== -->
+    <script>
+        const applicationsData = [
+            { id: 'pets', cat: 'familia-pets', simProfile: 'pet', icon: 'dog', badge: 'TOAKI PET', title: 'Pets & Coleiras', desc: 'Identificação com nome do pet, tutor, raça, vacinas, cuidados e contato rápido em caso de encontro.' },
+            { id: 'chaveiro', cat: 'dia-a-dia', simProfile: 'chaveiro', icon: 'key-round', badge: 'TOAKI FIND', title: 'Chaveiros & Objetos', desc: 'Para chaves de casa, carro, moto e equipamentos. Quem encontrar entra em contato sem você expor seu endereço.' },
+            { id: 'malas', cat: 'dia-a-dia', simProfile: 'mala', icon: 'luggage', badge: 'TOAKI TRAVEL', title: 'Malas & Bagagens', desc: 'Etiqueta durável com dados atualizáveis a cada viagem: telefone, cidade, e-mail e informações de devolução.' },
+            { id: 'negocios', cat: 'negocios', simProfile: 'comercial', icon: 'briefcase', badge: 'TOAKI BUSINESS', title: 'Cartão Virtual (.vcf)', desc: 'Compartilhe empresa, cargo, produto, redes sociais e permita salvar seu contato direto na agenda do celular.' },
+            { id: 'criancas', cat: 'familia-pets', simProfile: 'crianca', icon: 'baby', badge: 'TOAKI KIDS', title: 'Crianças & Mochilas', desc: 'Contato dos responsáveis e orientações essenciais para parques, escolas e viagens, com controle de privacidade.' },
+            { id: 'idosos', cat: 'saude', simProfile: 'crianca', icon: 'heart-handshake', badge: 'TOAKI SENIOR', title: 'Idosos & Cuidados', desc: 'Apoio à identificação e contato familiar rápido para pessoas idosas ou em acompanhamento especial.' },
+            { id: 'pcd', cat: 'saude', simProfile: 'crianca', icon: 'accessibility', badge: 'TOAKI INCLUSÃO', title: 'Pessoa PCD', desc: 'Orientações de comunicação e apoio autorizadas pelo titular ou tutor, acessíveis em um toque.' },
+            { id: 'esporte', cat: 'saude', simProfile: 'ciclista', icon: 'bike', badge: 'TOAKI SOS / SPORT', title: 'Esporte & Emergência', desc: 'Identificação voluntária para ciclistas, motociclistas e esportistas com contatos de emergência e tipo sanguíneo.' },
+            { id: 'equipamentos', cat: 'dia-a-dia', simProfile: 'chaveiro', icon: 'laptop', badge: 'TOAKI ASSET', title: 'Patrimônio & Equipamentos', desc: 'Identifique notebooks, câmeras, ferramentas e ativos profissionais de forma organizada.' },
+            { id: 'eventos', cat: 'negocios', simProfile: 'comercial', icon: 'ticket', badge: 'TOAKI EVENTOS', title: 'Eventos & Brindes', desc: 'Crachás interativos, feiras e lotes personalizados com a identidade da sua empresa.' },
+            { id: 'airbnb', cat: 'criativo', simProfile: 'comercial', icon: 'home', badge: 'TOAKI HOTEL', title: 'Hotéis & Hospedagem', desc: 'Acesso rápido a informações, contato da recepção, regras da casa e guia local.' },
+            { id: 'presentes', cat: 'criativo', simProfile: 'chaveiro', icon: 'gift', badge: 'TOAKI MEMÓRIA', title: 'Homenagens & Presentes', desc: 'Lembranças personalizadas que conectam a links, mensagens e memórias digitais.' }
+        ];
 
-  <div id="toast" class="toast"></div>
+        const simProfiles = {
+            pet: {
+                label: 'TOAKI PET',
+                icon: 'dog',
+                title: 'Thor (Golden Retriever)',
+                subtitle: 'Tutor: Rafael Mendes • Vacinado',
+                message: 'Olá! Se você encontrou o Thor, ele é muito dócil. Por favor, me chame no WhatsApp ou compartilhe sua localização!',
+                obs: 'Vacinas em dia. Alergia a frango. Veterinária: Dra. Ana.'
+            },
+            crianca: {
+                label: 'TOAKI KIDS',
+                icon: 'baby',
+                title: 'Lucas Silva',
+                subtitle: 'Responsáveis: Carla e Marcos',
+                message: 'Se o Lucas estiver desacompanhado, por favor acalme-o e ligue imediatamente para os responsáveis abaixo.',
+                obs: 'Alergia a amendoim. Tipo Sanguíneo: O+ (informação autodeclarada).'
+            },
+            mala: {
+                label: 'TOAKI TRAVEL',
+                icon: 'luggage',
+                title: 'Mala de Juliana Costa',
+                subtitle: 'Destino: Florianópolis - SC',
+                message: 'Esta bagagem pertence a Juliana Costa. Obrigada por entrar em contato pelo WhatsApp ou telefone!',
+                obs: 'Contém itens pessoais. Atualizável a cada viagem pelo painel.'
+            },
+            chaveiro: {
+                label: 'TOAKI FIND',
+                icon: 'key-round',
+                title: 'Chaves de Pedro Henrique',
+                subtitle: 'Chaveiro Inteligente toaki',
+                message: 'Encontrou minhas chaves? Muito obrigado! Me chame no WhatsApp para combinarmos a retirada.',
+                obs: 'Endereço residencial oculto por privacidade.'
+            },
+            ciclista: {
+                label: 'TOAKI SOS',
+                icon: 'bike',
+                title: 'Bruno Almeida',
+                subtitle: 'Ciclista • Contatos de Emergência',
+                message: 'Em caso de emergência, acione o socorro e avise minha esposa Camila no contato abaixo.',
+                obs: 'Tipo Sanguíneo: A+ | Dados fornecidos voluntariamente pelo titular.'
+            },
+            comercial: {
+                label: 'TOAKI BUSINESS',
+                icon: 'briefcase',
+                title: 'Studio Criativo & Café',
+                subtitle: 'Cartão Virtual • Contato & Redes',
+                message: 'Bem-vindo! Salve nosso cartão de contato (.vcf), chame no WhatsApp ou acesse nossas redes sociais.',
+                obs: 'Instagram, site oficial e WhatsApp comercial integrados.'
+            }
+        };
 
-  <script type="module" src="js/admin.js?v=2.000"></script>
+        let currentSimKey = 'pet';
+
+        function renderApplications(filterCat = 'todas') {
+            const grid = document.getElementById('applicationsGrid');
+            grid.innerHTML = '';
+            const filtered = filterCat === 'todas'
+                ? applicationsData
+                : applicationsData.filter(item => item.cat === filterCat);
+
+            filtered.forEach(item => {
+                const card = document.createElement('div');
+                card.className = 'p-6 rounded-2xl bg-surface border border-borderSubtle hover:border-neon/60 transition-all flex flex-col justify-between group';
+                card.innerHTML = `
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-4">
+                            <div class="w-11 h-11 rounded-xl bg-bg border border-borderSubtle flex items-center justify-center text-neon group-hover:bg-neon group-hover:text-black transition-colors">
+                                <i data-lucide="${item.icon}" class="w-5 h-5"></i>
+                            </div>
+                            <span class="px-2.5 py-1 rounded-full bg-bg border border-borderSubtle text-[10px] font-bold tracking-wider text-neon">${item.badge}</span>
+                        </div>
+                        <h3 class="font-display font-bold text-lg text-white mb-2">${item.title}</h3>
+                        <p class="text-sm text-textMuted leading-relaxed mb-5">${item.desc}</p>
+                    </div>
+                    <button onclick="loadInSimulator('${item.simProfile}')" class="w-full py-2.5 px-4 rounded-xl bg-bg border border-borderSubtle hover:border-neon text-xs font-bold text-white flex items-center justify-center gap-2 transition-all">
+                        <i data-lucide="smartphone" class="w-3.5 h-3.5 text-neon"></i>
+                        Ver no Simulador
+                    </button>
+                `;
+                grid.appendChild(card);
+            });
+            lucide.createIcons();
+        }
+
+        document.querySelectorAll('.filter-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.filter-btn').forEach(b => {
+                    b.classList.remove('bg-neon', 'text-black', 'font-bold');
+                    b.classList.add('bg-surface', 'border', 'border-borderSubtle', 'text-textMuted', 'font-semibold');
+                });
+                btn.classList.remove('bg-surface', 'border', 'border-borderSubtle', 'text-textMuted', 'font-semibold');
+                btn.classList.add('bg-neon', 'text-black', 'font-bold');
+                renderApplications(btn.dataset.cat);
+            });
+        });
+
+        function triggerHeroScan() {
+            const phone = document.getElementById('heroPhone');
+            const idle = document.getElementById('heroPhoneIdle');
+            const active = document.getElementById('heroPhoneActive');
+            const hint = document.getElementById('heroScanHint');
+
+            phone.classList.remove('scan-active');
+            void phone.offsetWidth;
+            phone.classList.add('scan-active', 'border-neon');
+
+            idle.classList.add('hidden');
+            active.classList.remove('hidden');
+            hint.innerHTML = '<i data-lucide="check" class="w-3.5 h-3.5"></i> Tag Lida Instantaneamente!';
+            lucide.createIcons();
+            showToast('aproximou - conectou! Perfil digital aberto.');
+        }
+
+        function renderProfileButtons() {
+            const container = document.getElementById('profileSelector');
+            container.innerHTML = '';
+            Object.keys(simProfiles).forEach(key => {
+                const prof = simProfiles[key];
+                const isActive = key === currentSimKey;
+                const btn = document.createElement('button');
+                btn.onclick = () => selectSimProfile(key);
+                btn.className = isActive
+                    ? 'px-3 py-2.5 rounded-xl text-xs font-bold bg-neon text-black transition-all text-left flex items-center gap-2'
+                    : 'px-3 py-2.5 rounded-xl text-xs font-semibold bg-bg border border-borderSubtle text-textMuted hover:text-white hover:border-zinc-500 transition-all text-left flex items-center gap-2';
+                btn.innerHTML = `<i data-lucide="${prof.icon}" class="w-3.5 h-3.5 shrink-0"></i><span class="truncate">${prof.label}</span>`;
+                container.appendChild(btn);
+            });
+            lucide.createIcons();
+        }
+
+        function selectSimProfile(key) {
+            currentSimKey = key;
+            const prof = simProfiles[key];
+            document.getElementById('customMessageInput').value = prof.message;
+            renderProfileButtons();
+            updateSimulator();
+
+            const phone = document.getElementById('simPhoneFrame');
+            phone.classList.remove('scan-active');
+            void phone.offsetWidth;
+            phone.classList.add('scan-active');
+        }
+
+        function loadInSimulator(profileKey) {
+            selectSimProfile(profileKey);
+            document.getElementById('simulador').scrollIntoView({ behavior: 'smooth' });
+            showToast(`Cenário "${simProfiles[profileKey].label}" carregado no simulador!`);
+        }
+
+        function updateSimulator() {
+            const prof = simProfiles[currentSimKey];
+            const isLost = document.getElementById('toggleLostMode').checked;
+            const showPhone = document.getElementById('togglePhone').checked;
+            const showObs = document.getElementById('toggleObs').checked;
+            const showGps = document.getElementById('toggleGps').checked;
+            const customMsg = document.getElementById('customMessageInput').value;
+
+            document.getElementById('simTitle').textContent = prof.title;
+            document.getElementById('simSubtitle').textContent = prof.subtitle;
+            document.getElementById('simMessage').textContent = customMsg || prof.message;
+            document.getElementById('simObsText').textContent = prof.obs;
+
+            document.getElementById('simAvatarBox').innerHTML = `<i data-lucide="${prof.icon}" class="w-7 h-7"></i>`;
+
+            const lostBanner = document.getElementById('simLostBanner');
+            const statusBadge = document.getElementById('simStatusBadge');
+            if (isLost) {
+                lostBanner.classList.remove('hidden');
+                statusBadge.textContent = 'MODO PERDIDO';
+                statusBadge.className = 'px-2.5 py-1 rounded-full bg-red-500/20 text-red-400 text-[10px] font-bold uppercase tracking-wider';
+            } else {
+                lostBanner.classList.add('hidden');
+                statusBadge.textContent = 'Perfil Ativo';
+                statusBadge.className = 'px-2.5 py-1 rounded-full bg-neon/15 text-neon text-[10px] font-bold uppercase tracking-wider';
+            }
+
+            document.getElementById('simPhoneBtn').classList.toggle('hidden', !showPhone);
+            document.getElementById('simObsBox').classList.toggle('hidden', !showObs);
+            document.getElementById('simGpsBtn').classList.toggle('hidden', !showGps);
+            lucide.createIcons();
+        }
+
+        let studioState = {
+            shape: 'Chaveiro Redondo',
+            colorName: 'Preto toaki',
+            bg: '#111115',
+            text: '#FFFFFF',
+            border: '#8EF800'
+        };
+
+        function setTagShape(shape) {
+            const visual = document.getElementById('tagVisual');
+            const hole = document.getElementById('tagHole');
+
+            document.querySelectorAll('.shape-btn').forEach(b => {
+                b.classList.remove('bg-neon', 'text-black', 'font-bold');
+                b.classList.add('bg-bg', 'border', 'border-borderSubtle', 'text-textMuted', 'font-semibold');
+                if (b.dataset.shape === shape) {
+                    b.classList.remove('bg-bg', 'border', 'border-borderSubtle', 'text-textMuted', 'font-semibold');
+                    b.classList.add('bg-neon', 'text-black', 'font-bold');
+                    studioState.shape = b.textContent;
+                }
+            });
+
+            hole.classList.remove('hidden');
+            if (shape === 'chaveiro') {
+                visual.style.width = '190px'; visual.style.height = '190px'; visual.style.borderRadius = '9999px';
+            } else if (shape === 'pet') {
+                visual.style.width = '185px'; visual.style.height = '165px'; visual.style.borderRadius = '48% 48% 45% 45%';
+            } else if (shape === 'mala') {
+                visual.style.width = '155px'; visual.style.height = '225px'; visual.style.borderRadius = '24px';
+            } else if (shape === 'pulseira') {
+                visual.style.width = '245px'; visual.style.height = '82px'; visual.style.borderRadius = '9999px';
+                hole.classList.add('hidden');
+            } else if (shape === 'adesivo') {
+                visual.style.width = '180px'; visual.style.height = '180px'; visual.style.borderRadius = '28px';
+                hole.classList.add('hidden');
+            }
+        }
+
+        function setTagColor(bg, text, border, name) {
+            studioState.bg = bg; studioState.text = text; studioState.border = border; studioState.colorName = name;
+            const visual = document.getElementById('tagVisual');
+            visual.style.backgroundColor = bg;
+            visual.style.color = text;
+            visual.style.borderColor = border;
+        }
+
+        function updateTagPreview() {
+            const val = document.getElementById('tagTextInput').value.trim() || 'toaki';
+            document.getElementById('tagPreviewText').textContent = val;
+            const qrChecked = document.getElementById('tagQrCheck').checked;
+            document.getElementById('tagQrBadge').classList.toggle('opacity-30', !qrChecked);
+        }
+
+        function openOrderFromStudio() {
+            const text = document.getElementById('tagTextInput').value.trim() || 'Personalizada';
+            const qr = document.getElementById('tagQrCheck').checked ? 'Com QR Code no verso' : 'Sem QR Code';
+            const summary = `Formato: ${studioState.shape} | Cor: ${studioState.colorName} | Texto: "${text}" | ${qr}`;
+            openOrderModal(null, summary);
+        }
+
+        function toggleFaq(btn) {
+            const item = btn.parentElement;
+            const isActive = item.classList.contains('active');
+            document.querySelectorAll('.faq-item').forEach(i => i.classList.remove('active'));
+            if (!isActive) item.classList.add('active');
+        }
+
+        function toggleMobileMenu() {
+            document.getElementById('mobileMenu').classList.toggle('hidden');
+        }
+        document.getElementById('mobileMenuBtn').addEventListener('click', toggleMobileMenu);
+
+        function openOrderModal(presetType = null, presetDetails = '') {
+            const modal = document.getElementById('orderModal');
+            if (presetType) {
+                const sel = document.getElementById('orderType');
+                for (let opt of sel.options) {
+                    if (opt.value === presetType) { sel.value = presetType; break; }
+                }
+            }
+            if (presetDetails) document.getElementById('orderDetails').value = presetDetails;
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeOrderModal() {
+            const modal = document.getElementById('orderModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function submitOrder(e) {
+            e.preventDefault();
+            const name = document.getElementById('orderName').value.trim();
+            const type = document.getElementById('orderType').value;
+            const qty = document.getElementById('orderQty').value;
+            const contact = document.getElementById('orderContact').value.trim();
+            const details = document.getElementById('orderDetails').value.trim();
+
+            const subject = encodeURIComponent(`[toaki NFC] Interesse: ${type} (${qty} un.) - ${name}`);
+            const body = encodeURIComponent(
+                `Olá equipe toaki NFC!\n\n` +
+                `Nome/Empresa: ${name}\n` +
+                `Linha de Interesse: ${type}\n` +
+                `Quantidade Estimada: ${qty}\n` +
+                `Contato: ${contact}\n` +
+                `Detalhes: ${details || 'Sem observações adicionais'}\n`
+            );
+            window.location.href = `mailto:toakinfc@gmail.com?subject=${subject}&body=${body}`;
+            closeOrderModal();
+            document.getElementById('orderForm').reset();
+            showToast(`Solicitação preparada para envio! Obrigado, ${name}.`);
+        }
+
+        let toastTimer;
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastMessage').textContent = msg;
+            toast.classList.remove('translate-y-24', 'opacity-0');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('translate-y-24', 'opacity-0');
+            }, 3400);
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            renderApplications('todas');
+            selectSimProfile('pet');
+            lucide.createIcons();
+        });
+    </script>
 </body>
 </html>

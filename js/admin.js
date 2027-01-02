@@ -1,5 +1,5 @@
-import { CONFIG } from './config.js?v=2.000';
-import { auth, db } from './db.js?v=2.000';
+import { CONFIG } from './config.js?v=3.000';
+import { auth, db } from './db.js?v=3.000';
 import {
   CATEGORIES,
   EMERGENCY_RELATIONS,
@@ -16,8 +16,8 @@ import {
   maskCpfCnpj,
   maskPhoneInputValue,
   normalizeSlug,
-} from './security.js?v=2.000';
-import { downloadStaticTagHtml } from './static-export.js?v=2.000';
+} from './security.js?v=3.000';
+import { downloadStaticTagHtml } from './static-export.js?v=3.000';
 
 // Estado em memória
 let allTags = [];

@@ -1,5 +1,5 @@
-import { CONFIG } from './config.js?v=2.000';
-import { auth, db } from './db.js?v=2.000';
+import { CONFIG } from './config.js?v=3.000';
+import { auth, db } from './db.js?v=3.000';
 import {
   CATEGORIES,
   EMERGENCY_RELATIONS,
@@ -15,8 +15,8 @@ import {
   maskCpfCnpj,
   maskPhoneInputValue,
   normalizeSlug,
-} from './security.js?v=2.000';
-import { downloadStaticTagHtml } from './static-export.js?v=2.000';
+} from './security.js?v=3.000';
+import { downloadStaticTagHtml } from './static-export.js?v=3.000';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -82,7 +82,7 @@ async function init() {
 
     // Se veio sem sessão (direto do botão Editar da página pública) e a tag não tem senha, volta ao login
     if (level === 'public_consumer' && !tag.tag_password_hash) {
-      window.location.href = 'index.html';
+      window.location.href = 'painel.html';
       return;
     }
 
@@ -565,7 +565,7 @@ $('#btn-e-reset-chip').addEventListener('click', async () => {
     if (window.ToAkiAndroidNFC && typeof window.ToAkiAndroidNFC.resetTag === 'function') {
       window.ToAkiAndroidNFC.resetTag();
     }
-    window.location.href = 'index.html';
+    window.location.href = 'painel.html';
   } catch (err) {
     showToast('Erro ao resetar tag: ' + err.message);
   }
@@ -664,7 +664,7 @@ $('#btn-e-delete').addEventListener('click', async () => {
   if (!confirm(`Excluir permanentemente a tag "/${currentTag.slug}"?`)) return;
   try {
     await db.deleteTag(currentTag.slug);
-    window.location.href = 'index.html';
+    window.location.href = 'painel.html';
   } catch (err) {
     showToast('Erro ao excluir: ' + err.message);
   }
